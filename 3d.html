@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0c100e">
   <meta name="description" content="Darts Ascension｜原創單機電子飛鏢競技遊戲">
-  <title>Darts Ascension 3D 1.1 · 飛鏢生涯</title>
+  <title>Darts Ascension 3D 1.1.1 · 飛鏢生涯</title>
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cGF0aCBmaWxsPSIjY2VmYTgyIiBkPSJNMzIgMiA2MiA1M0g0NEwzMiAzMSAyMCA1M0gyeiIvPjxwYXRoIGZpbGw9IiNjZWZhODIiIGQ9Im0zMiA0MSA4IDEzLTggOC04LTh6Ii8+PC9zdmc+Cg==" type="image/svg+xml">
   <style>
 :root {
@@ -372,6 +372,9 @@ dialog p { color: var(--muted); font-size: .87rem; }
 .match-head > .icon-btn { width:44px; }
 .match-tools { justify-content:flex-end; }
 .match-tools .icon-btn { min-width:38px; }
+.hero-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.room-switch { position:absolute; z-index:1; bottom:8px; right:8px; min-height:40px; font-size:.75rem; }
+.arena:is([data-camera="room"],[data-camera="moving"]) .board { visibility:hidden; }
 
 @media (min-width:960px) {
   .match-wrap {
@@ -14197,20 +14200,37 @@ void main() {
   }
   function makeCabinet(venue) {
     const cabinet = new Pn();
-    const caseMaterial = new Lr({ color: 3160110, roughness: 0.42, metalness: 0.76 });
-    const wallMaterial = new Lr({ color: 2041376, roughness: 0.83 });
+    const caseMaterial = new Lr({ color: 4740173, roughness: 0.44, metalness: 0.58 });
+    const wallMaterial = new Lr({ color: 2370606, roughness: 0.87 });
+    const frontMaterial = new Lr({ color: 2176042, roughness: 0.7 });
+    const panelMaterial = new Lr({ color: 4016707, roughness: 0.57, metalness: 0.24 });
+    const floor = new Lr({ color: 4542792, roughness: 0.95 });
+    const mat = new Lr({ color: 2313536, roughness: 0.96 });
+    const joint = new Lr({ color: 3160628, roughness: 0.95 });
     const warm = venue === "0" || venue === "4" || venue === "5";
-    const glow = new Ci({ color: warm ? 14132582 : 6338709 });
-    const trim = new Lr({ color: 5858650, metalness: 0.75, roughness: 0.35 });
-    box(cabinet, 1e3, 980, 20, 0, -65, -51, wallMaterial);
-    for (let x = -500; x <= 500; x += 22) {
-      box(cabinet, 4, 850, 9, x, -18, -34, caseMaterial);
-    }
-    box(cabinet, 392, 605, 30, 0, -82, -27, caseMaterial);
-    box(cabinet, 380, 606, 2, 0, -84, -10, wallMaterial);
+    const glow = new Ci({ color: warm ? 16761974 : 9437153 });
+    const trim = new Lr({ color: 8557704, metalness: 0.65, roughness: 0.32 });
+    box(cabinet, 1110, 860, 28, 0, 85, -183, wallMaterial);
+    box(cabinet, 1060, 18, 1160, 0, -332, 390, floor);
+    for (let z = -110; z <= 930; z += 80) box(cabinet, 1060, 0.5, 1.3, 0, -322.6, z, joint);
+    box(cabinet, 295, 2, 635, 0, -321.7, 316, mat);
+    box(cabinet, 258, 2, 8, 0, -320.2, 548, glow);
     for (const side of [-1, 1]) {
-      box(cabinet, 3, 467, 3, side * 192, -24, -8, trim);
-      box(cabinet, 2, 136, 2, side * 195, -81, -7, glow);
+      box(cabinet, 2, 1.5, 629, side * 143, -320.2, 316, trim);
+      box(cabinet, 27, 840, 920, side * 530, 83, 274, wallMaterial);
+      box(cabinet, 3, 5, 875, side * 515, 146, 270, glow);
+      box(cabinet, 147, 300, 31, side * 368, -111, -152, panelMaterial);
+      for (let x = 298; x <= 438; x += 20) box(cabinet, 3, 300, 8, side * x, -111, -133, caseMaterial);
+    }
+    box(cabinet, 441, 42, 132, 0, -301, -34, panelMaterial);
+    box(cabinet, 401, 520, 112, 0, -26, -67, caseMaterial);
+    box(cabinet, 397, 522, 4, 0, -27, -8, frontMaterial);
+    box(cabinet, 354, 39, 31, 0, 218, 1, panelMaterial);
+    box(cabinet, 328, 2, 5, 0, 198, 13, glow);
+    for (const side of [-1, 1]) {
+      box(cabinet, 9, 462, 18, side * 196, -25, -5, trim);
+      box(cabinet, 3, 164, 4, side * 195, -113, 5, glow);
+      box(cabinet, 2, 198, 54, side * 201, -92, -54, panelMaterial);
       const screw = new Be(new Mr(3, 3, 2, 12), trim);
       screw.rotation.x = Math.PI / 2;
       screw.position.set(side * 181, 189, -8);
@@ -14218,12 +14238,18 @@ void main() {
     }
     const rim = new Be(new Ir(189, 2.3, 9, 128), trim);
     rim.position.z = -0.7;
-    cabinet.add(rim);
+    const backing = new Be(new Mr(190.5, 190.5, 8, 96), panelMaterial);
+    backing.rotation.x = Math.PI / 2;
+    backing.position.z = -4.6;
+    cabinet.add(rim, backing);
     const face = new Be(
       new Li(BOARD_SIZE, BOARD_SIZE),
       new Lr({ map: boardTexture(), roughness: 0.79, alphaTest: 0.5 })
     );
     cabinet.add(face);
+    box(cabinet, 301, 10, 17, 0, -207, -0.5, trim);
+    box(cabinet, 269, 56, 15, 0, -253, -2, wallMaterial);
+    box(cabinet, 49, 7, 2, 0, -251, 6, glow);
     return cabinet;
   }
   function makeDart(opponent, color) {
@@ -14286,7 +14312,7 @@ void main() {
       DART_AXIS = new D(0, 0, 1);
       vector = ({ x, y, z }) => new D(x, y, z);
       Arena3D = class {
-        constructor(board, { venue, color = "#eee2c2", onLost } = {}) {
+        constructor(board, { venue, color = "#eee2c2", room = false, onLost } = {}) {
           this.board = board;
           this.arena = board.parentElement;
           this.canvas = document.createElement("canvas");
@@ -14300,7 +14326,13 @@ void main() {
           this.renderer.setClearColor(1054737, 0);
           this.scene = new mr();
           this.camera = new Ee(50, 1, 1, 1800);
+          this.roomCamera = new Ee(50, 1, 1, 1800);
+          this.transitionCamera = new Ee(50, 1, 1, 1800);
           this.closeCamera = new Ee(42, 1, 1, 1800);
+          this.roomCamera.position.set(320, 99, 758);
+          this.roomCamera.lookAt(0, -97, 62);
+          this.room = room;
+          this.arena.dataset.camera = room ? "room" : "aim";
           this.scene.add(new Xr(16773079, 3621689, 2.2), makeCabinet(venue));
           const key = new qr(16770248, 2.15);
           key.position.set(-95, 160, 220);
@@ -14337,15 +14369,53 @@ void main() {
           if (!area.width || !area.height || !board.width) return;
           const { x, y, z, aspect, fov } = fittingCamera(area, board, DEPTH);
           this.camera.position.set(x, y, z);
-          this.camera.aspect = this.closeCamera.aspect = aspect;
+          this.camera.aspect = this.closeCamera.aspect = this.roomCamera.aspect = this.transitionCamera.aspect = aspect;
           this.camera.fov = fov;
+          this.roomCamera.fov = Math.max(43, Math.min(54, 36 / aspect));
           this.camera.updateProjectionMatrix();
+          this.roomCamera.updateProjectionMatrix();
           this.closeCamera.updateProjectionMatrix();
           this.renderer.setSize(area.width, area.height, false);
           this.paint();
         }
         paint() {
-          this.renderer.render(this.scene, this.oblique ? this.closeCamera : this.camera);
+          const camera = this.oblique ? this.closeCamera : this.cameraMoving ? this.transitionCamera : this.room ? this.roomCamera : this.camera;
+          this.renderer.render(this.scene, camera);
+        }
+        setRoom(room, animate = false) {
+          if (room === this.room && !this.cameraMoving) return;
+          const from = this.cameraMoving ? this.transitionCamera : this.room ? this.roomCamera : this.camera;
+          this.room = room;
+          cancelAnimationFrame(this.cameraFrame);
+          this.cameraMoving = false;
+          this.arena.dataset.camera = room ? "room" : "aim";
+          if (!animate) {
+            this.paint();
+            return;
+          }
+          const to2 = room ? this.roomCamera : this.camera;
+          const position = from.position.clone();
+          const orientation = from.quaternion.clone();
+          const fov = from.fov;
+          const start = performance.now();
+          const view = this.transitionCamera;
+          this.cameraMoving = true;
+          this.arena.dataset.camera = "moving";
+          const move = (now) => {
+            const time = Math.min(1, (now - start) / 270);
+            const t = time * time * (3 - 2 * time);
+            view.position.lerpVectors(position, to2.position, t);
+            view.quaternion.slerpQuaternions(orientation, to2.quaternion, t);
+            view.fov = fov + (to2.fov - fov) * t;
+            view.updateProjectionMatrix();
+            if (time < 1) this.cameraFrame = requestAnimationFrame(move);
+            else {
+              this.cameraMoving = false;
+              this.arena.dataset.camera = room ? "room" : "aim";
+            }
+            this.paint();
+          };
+          this.cameraFrame = requestAnimationFrame(move);
         }
         stopSettle() {
           cancelAnimationFrame(this.settleFrame);
@@ -14420,6 +14490,7 @@ void main() {
         }
         fly(shot, opponent, { close = false, reduced = false, closeup = false } = {}) {
           this.complete?.();
+          this.setRoom(false);
           const side = Number(opponent);
           const model = this.groups[side][3];
           const path = flightPath(shot, this.darts, side);
@@ -14428,9 +14499,9 @@ void main() {
             path[0].x += opponent ? -16 : 16;
             path[0].y -= 28;
           }
-          if (closeup) {
+          if (closeup || close && !reduced) {
             this.aimCloseup(shot);
-            path[0] = { ...toWorld(shot.entry, 115), time: 0 };
+            path[0] = { ...toWorld(shot.entry, closeup ? 115 : 150), time: 0 };
           }
           const finish = vector(plantedTail(shot, side, this.darts.length)).normalize();
           const duration = reduced ? 160 : closeup ? 1100 : close ? 660 : shot.contact === "brush" ? 415 : 310;
@@ -14468,11 +14539,13 @@ void main() {
           this.disposed = true;
           this.complete?.();
           this.stopSettle();
+          cancelAnimationFrame(this.cameraFrame);
           this.resize?.disconnect();
           this.canvas.removeEventListener("webglcontextlost", this.onLost);
           this.canvas.remove();
           delete this.arena.dataset.view;
           delete this.arena.dataset.closeup;
+          delete this.arena.dataset.camera;
           const geometries = /* @__PURE__ */ new Set();
           const materials = /* @__PURE__ */ new Set();
           this.scene.traverse((node) => {
@@ -15216,6 +15289,7 @@ void main() {
     constructor(board, options2, onChange) {
       this.board = board;
       this.options = options2;
+      this.room = Boolean(options2.room);
       this.onChange = onChange;
       this.state = "2d";
       this.darts = [];
@@ -15246,7 +15320,7 @@ void main() {
         });
         const { Arena3D: Arena3D2 } = await arenaModule;
         if (!this.board.isConnected || this.state !== "loading") return;
-        this.arena = new Arena3D2(this.board, { ...this.options, onLost: () => {
+        this.arena = new Arena3D2(this.board, { ...this.options, room: this.room, onLost: () => {
           this.arena = null;
           this.status("unavailable");
         } });
@@ -15261,6 +15335,10 @@ void main() {
     }
     stop() {
       this.arena?.complete?.();
+    }
+    setRoom(room, animate = false) {
+      this.room = room;
+      this.arena?.setRoom(room, animate);
     }
     dispose() {
       this.arena?.dispose();
@@ -16051,10 +16129,11 @@ void main() {
     const next = profile.event ? profile.event.index : profile.trophies.includes(4) ? DEFENSE : profile.trophies.length;
     const event = eventFor(next, profile.event?.season ?? profile.season);
     return `<section class="hero">
-    <div class="hero-content"><div class="hero-kicker"><i></i> DARTS ASCENSION \xB7 3D 1.1</div>
+    <div class="hero-content"><div class="hero-kicker"><i></i> DARTS ASCENSION \xB7 3D 1.1.1</div>
     <h1>DARTS<br><em>ASCENSION</em></h1>
     <p>\u5F9E\u5730\u5340\u806F\u8CFD\uFF0C\u4E00\u93E2\u4E00\u93E2\u767B\u4E0A\u4E16\u754C\u8CFD\u5834\u3002</p>
-    ${btn("\u9032\u5165\u8077\u696D\u751F\u6DAF " + icon("arrow"), "nav", "career")}</div>
+    <div class="hero-actions">${btn("\u9032\u5165 3D \u7DF4\u7FD2", "preview-3d")}
+    ${btn("\u9032\u5165\u8077\u696D\u751F\u6DAF " + icon("arrow"), "nav", "career", "secondary")}</div></div>
     <div class="hero-index">HK \xB7 SOFT-TIP DARTS</div>
     </section>
     <section class="dashboard-stats" aria-label="\u73A9\u5BB6\u6578\u64DA">${stat(String(level()).padStart(2, "0"), "\u73A9\u5BB6\u7B49\u7D1A")}${stat(profile.rating, "\u904A\u6232 RATING")}${stat(fmt(profile.stats.high), "COUNT-UP \u7D00\u9304")}</section>
@@ -16191,7 +16270,7 @@ void main() {
     toast("\u8ACB\u5148\u7E7C\u7E8C\u6216\u653E\u68C4\u672A\u5B8C\u6210\u7684\u6BD4\u8CFD");
     return false;
   }
-  function begin(config, from = page, snapshot = null) {
+  function begin(config, from = page, snapshot = null, view = profile.settings.view) {
     config = { ...config, difficulty: config.difficulty ?? (config.daily ? "competitive" : profile.settings.difficulty) };
     const game = snapshot ? resumeSnapshot(snapshot) : new Game(config);
     if (!game || !snapshot && game.mode !== "practice" && !canStart()) return;
@@ -16218,6 +16297,7 @@ void main() {
     <section class="match-score" id="score"></section>
     <div class="turn-line"><strong id="turn"></strong><span id="dart-count"></span><span id="round"></span></div>
     <section class="arena" aria-label="\u6295\u64F2\u5340">${boardSVG()}<canvas id="fx" aria-hidden="true"></canvas>
+      <button type="button" class="btn secondary room-switch" data-action="room-view" hidden>\u5834\u9928\u8996\u89D2</button>
       <div id="award" class="award" aria-hidden="true"><small></small><strong></strong><span></span>
       <button type="button" data-action="skip-effect" class="skip-effect">\u8DF3\u904E</button></div>
     </section>
@@ -16245,10 +16325,10 @@ void main() {
     board.style.setProperty("--scan-width", String(0.9 + match.gear.zone * 0.07));
     fx.mount();
     window.scrollTo(0, 0);
-    match.scene = new SceneView(board, { venue: game.config.career ? String(game.config.index) : "quick", color: match.gear.color }, () => {
+    match.scene = new SceneView(board, { venue: game.config.career ? String(game.config.index) : "quick", color: match.gear.color, room: true }, () => {
       if (run === match) sceneControls(match);
     });
-    match.scene.use(profile.settings.view);
+    match.scene.use(view);
     drawTarget(match);
     match.scene.setDarts(game.darts, game.turn === 1);
     if (game.result) {
@@ -16301,6 +16381,11 @@ void main() {
     button.setAttribute("aria-label", state === "3d" ? "\u76EE\u524D 3D\uFF0C\u5207\u63DB\u81F3 2D" : "\u76EE\u524D 2D\uFF0C\u5207\u63DB\u81F3 3D");
     button.title = state === "unavailable" ? "\u9019\u500B\u700F\u89BD\u5668\u66AB\u6642\u7121\u6CD5\u958B\u555F 3D" : button.getAttribute("aria-label");
     if (replay) $("[data-action=replay-closeup]").hidden = state !== "3d" || fx.reduced || profile.settings.skipFlight;
+    else {
+      const room = $("[data-action=room-view]");
+      room.hidden = state !== "3d" || owner.stage !== "aim";
+      room.textContent = owner.scene.room ? "\u6B63\u9762\u7784\u6E96" : "\u5834\u9928\u8996\u89D2";
+    }
   }
   function toggleView(owner) {
     if (!owner) return;
@@ -16422,6 +16507,7 @@ void main() {
     if (stage === "busy" || stage === "done") return;
     cancelAnimationFrame(match.frame);
     if (stage === "aim") {
+      match.scene.setRoom(false);
       if (!match.game.deciding) match.corkNotice = null;
       match.expired = false;
       if (match.labHits) {
@@ -16569,6 +16655,7 @@ void main() {
     }
   }
   async function opponentTurn(match) {
+    match.scene.setRoom(false);
     match.stage = "busy";
     const shot = aiThrow(match.game, match.game.config.level);
     aimMarker($(".board"), shot.aim);
@@ -16757,6 +16844,7 @@ void main() {
     "lab-start": (id2) => {
       if (id2 === "legacy" || Object.hasOwn(DIFFICULTIES, id2)) begin({ mode: "practice", drill: "lab", lab: id2, difficulty: difficultyKey(id2, "arcade") }, "lab");
     },
+    "preview-3d": () => begin({ mode: "practice", drill: "free" }, "home", null, "3d"),
     drill: (key) => begin({ mode: "practice", drill: key }),
     "event-start": (key) => {
       if (canStart() && startEvent(profile, Number(key))) {
@@ -16826,6 +16914,11 @@ void main() {
     "skip-effect": () => fx.stop(),
     "match-info": () => showHistory(run),
     "match-view": () => toggleView(run),
+    "room-view": () => {
+      if (!run || run.stage !== "aim") return;
+      run.scene.setRoom(!run.scene.room, !fx.reduced);
+      sceneControls(run);
+    },
     leave: () => {
       if (run.stage === "done" || run.game.mode === "practice" && run.stage !== "busy") abort();
       else matchDialog(`<h2>\u8FD4\u56DE\u5927\u5802\uFF1F</h2><p>${run.game.mode === "practice" ? "\u672C\u6B21\u7DF4\u7FD2\u6703\u7D50\u675F\u3002" : "\u6703\u4FDD\u7559\u6700\u5F8C\u4E00\u6B21\u5DF2\u7D50\u7B97\u7684\u6295\u64F2\u3002"}</p>

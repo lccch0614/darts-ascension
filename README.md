@@ -1,5 +1,7 @@
 # Darts Ascension v1.9 · 飛鏢生涯
 
+[玩 Darts Ascension 3D](https://lccch0614.github.io/darts-ascension/3d.html) · [下載 3D 版原始碼](./Darts-Ascension-3D-Source.zip)
+
 原創單機軟式飛鏢遊戲。由地區聯賽起步，完成 501、Standard Cricket 或 Count-Up，賺取 G、選配飛鏢，再挑戰世界總決賽。介面以香港繁體中文撰寫，保留飛鏢術語。
 
 ## v1.7 至 v1.9
