@@ -1,5 +1,4 @@
 import { TARGETS, point, hitAt } from './scoring.js';
-import {obstructed} from './game.js';
 
 export const OPPONENTS = [
   {name:'阿朗・梁', tier:'Beginner', style:'守勢', spread:48, cricket:49, ppd:[10,15],mpr:[0.8,1.3]},
@@ -63,11 +62,11 @@ export function aiThrow(game, level, rng = Math.random) {
 }
 
 function availableAim(game, target) {
-  if (!obstructed(target,game.darts)) return target;
+  if (!game.preview(target).contact) return target;
   const hit = hitAt(target,game.fat);
   for (const [x,y] of [[6,0],[-6,0],[0,6],[0,-6],[10,0],[-10,0],[0,10],[0,-10]]) {
     const aim = {x:target.x+x,y:target.y+y};
-    if (hitAt(aim,game.fat).label === hit.label && !obstructed(aim,game.darts)) return aim;
+    if (hitAt(aim,game.fat).label === hit.label && !game.preview(aim).contact) return aim;
   }
   return target;
 }

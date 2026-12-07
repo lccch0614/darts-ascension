@@ -1,7 +1,10 @@
 import { checkout, hitAt, canFinish, cricketHit, roundAwards, TARGETS, R, sum } from './scoring.js';
+import {resolveContact} from './contact.js';
+import {pressureStarter} from './challenges.js';
 
 export const MODES = { '501':'501', cricket:'Standard Cricket', count:'Count-Up', practice:'Practice' };
 export const BOUNCE_RADIUS = 4.3;
+export const PHYSICS_VERSION = 2;
 const CORK_TOLERANCE = .2;
 const BOUNCE = {n:0,m:0,score:0,label:'BOUNCE OUT'};
 
@@ -15,12 +18,14 @@ const actor = mode => ({score: mode === '501' ? 501 : 0, marks:Object.fromEntrie
 export class Game {
   constructor(config) {
     this.config = config;
+    this.rules = config.rules ?? PHYSICS_VERSION;
     this.mode = config.mode;
     this.players = [actor(this.mode),actor(this.mode)];
     this.turn = config.first ?? 0;
     this.first = this.turn;
     this.cork = config.cork && !this.single ? {pair:1,shots:[],winner:null} : null;
     this.log = [];
+    if (config.pressure) pressureStarter(this);
     if (config.daily?.kind === 'checkout') this.players[0].score = config.daily.start;
     this.round = 1;
     this.darts = [];
@@ -34,7 +39,7 @@ export class Game {
   get single() { return Boolean(this.config.daily) || ['practice','count'].includes(this.mode); }
   get deciding() { return this.cork !== null && this.cork.winner === null; }
   get turnEnded() { return this.darts.length === 3 || !!this.bust; }
-  get maxRounds() { return this.config.daily ? this.config.daily.limit/3 : {count:8, cricket:30, '501':25, practice:Infinity}[this.mode]; }
+  get maxRounds() { return this.config.pressure ? 1 : this.config.daily ? this.config.daily.limit/3 : {count:8, cricket:30, '501':25, practice:Infinity}[this.mode]; }
   get fat() { return this.mode === '501' && this.config.fat; }
   get route() {
     return this.mode === '501' ? checkout(this.active.score,3-this.darts.length,this.config.out,this.fat) : null;
@@ -44,7 +49,7 @@ export class Game {
     const side = this.turn;
     const hit = hitAt(landing);
     const distance = Math.hypot(landing.x,landing.y);
-    const dart = {hit,landing,aim};
+    const dart = {hit,landing,entry:landing,aim,contact:null};
     const previous = this.cork.shots[0];
     this.cork.shots.push({side,distance,valid:distance <= R.doubleOut});
     if (!previous) {
@@ -66,14 +71,25 @@ export class Game {
     return {dart,awards:[],phase:'cork',side,winner,previous,current};
   }
 
-  throw(landing, aim) {
+  preview(entry) {
+    if (this.deciding) return {landing:entry,hit:hitAt(entry),entry,contact:null};
+    const raw = hitAt(entry,this.fat);
+    if (this.rules === 1) {
+      const bounce = raw.m && obstructed(entry,this.darts);
+      return {landing:entry,hit:bounce ? BOUNCE : raw,entry,contact:bounce ? 'bounce' : null};
+    }
+    const shot = resolveContact(entry,this.darts,this.turn);
+    return {...shot,entry,hit:shot.contact === 'bounce' ? BOUNCE : hitAt(shot.landing,this.fat)};
+  }
+
+  throw(entry, aim) {
     if (this.result || this.darts.length >= 3 || this.bust) return null;
     if (this.mode !== 'practice') {
-      this.log.push([landing.x,landing.y,aim.x,aim.y]);
+      this.log.push([entry.x,entry.y,aim.x,aim.y]);
     }
-    if (this.deciding) return this.throwCork(landing,aim);
-    const raw = hitAt(landing,this.fat);
-    const hit = raw.m && obstructed(landing,this.darts) ? BOUNCE : raw;
+    if (this.deciding) return this.throwCork(entry,aim);
+    const shot = this.preview(entry);
+    const {hit,landing} = shot;
     const daily = this.config.daily;
     const player = this.active;
     const awards = [];
@@ -103,7 +119,7 @@ export class Game {
         player.trained += Number(success);
       }
     }
-    const dart = {hit, aim, landing, effective};
+    const dart = {...shot,aim,effective};
     this.darts.push(dart);
     if (!this.bust) awards.push(...roundAwards(this.darts,this.mode));
     if (this.bust) awards.push('Bust');
@@ -117,7 +133,7 @@ export class Game {
       if (this.history.length > 80) this.history.shift();
       if (finish) this.result = {winner:this.turn, reason:'checkout'};
       else if (this.round >= this.maxRounds && (this.single || this.turn === 1-this.first)) {
-        this.result = {winner:this.single ? Number(daily?.kind === 'checkout') : this.decide(), reason:'roundLimit'};
+        this.result = {winner:this.config.pressure ? 1 : this.single ? Number(daily?.kind === 'checkout') : this.decide(), reason:'roundLimit'};
       }
     }
     return {dart, awards, end, result:this.result};

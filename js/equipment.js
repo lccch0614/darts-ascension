@@ -7,20 +7,18 @@ export const DARTS = [
   {id:'crown',name:'Grand Final Edition',grade:'賽事限定',price:null,speed:.79,zone:16,color:'#ffd98b',text:'世界總決賽冠軍專屬飛鏢。'}
 ];
 export const PARTS = [
-  {id:'barrel',label:'Barrel · 鏢身',name:'Micro Groove',stat:'precision',description:'減少水平及垂直偏移',price:300},
-  {id:'shaft',label:'Shaft · 鏢桿',name:'Carbon Link',stat:'stability',description:'減少飛行偏移',price:420},
+  {id:'barrel',label:'Barrel · 鏢身',name:'Micro Groove',stat:'precision',description:'稍減 X 軸掃瞄速度',price:300},
+  {id:'shaft',label:'Shaft · 鏢桿',name:'Carbon Link',stat:'stability',description:'稍減 Y 軸掃瞄速度',price:420},
   {id:'flight',label:'Flight · 鏢翼',name:'Stable Wing',stat:'control',description:'減慢雙軸指針',price:520},
-  {id:'tip',label:'Tip · 鏢針',name:'Flex Point',stat:'forgiveness',description:'擴大 Perfect Zone',price:620},
+  {id:'tip',label:'Tip · 鏢針',name:'Flex Point',stat:'forgiveness',description:'加闊靶面掃瞄線，方便辨識',price:620},
   {id:'jade',slot:'flight',label:'Flight · 鏢翼',name:'Harbour Jade',stat:'control',description:'減慢雙軸指針 · 香港冠軍限定',price:null}
 ];
 
 export function gearFor(profile) {
   const dart = DARTS.find(item => item.id === profile.equipped) ?? DARTS[0];
-  const level = DARTS.indexOf(dart);
   return {...dart, speed:dart.speed * (profile.parts.flight ? .97 : 1),
-    zone:dart.zone + (profile.parts.tip ? 2 : 0),
-    control:level + (profile.parts.barrel ? 2 : 0),
-    stability:level + (profile.parts.shaft ? 2 : 0)};
+    axisX:profile.parts.barrel ? .96 : 1, axisY:profile.parts.shaft ? .96 : 1,
+    zone:dart.zone + (profile.parts.tip ? 2 : 0)};
 }
 
 export function buy(profile, id) {

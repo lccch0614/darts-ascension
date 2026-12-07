@@ -59,9 +59,13 @@ export class AudioManager {
       'Low Ton':[300,450,600], 'High Ton':[330,494,660,988], 'Three in a Bed':[300,400,500,800],
       'White Horse':[349,466,698,932], 'Game Shot':[392,587,784,1047], Bust:[175,112],
       Victory:[262,330,392,523,659,784], Defeat:[330,294,247,165], draw:[310,310],
+      'SIDE BULL':[250,375,595], 'DECIDING LEG':[160,160,445],
+      'MATCH POINT':[280,420,672,940], CHAMPION:[392,523,659,784,1047,1397],
       coin:[690,950,1450], change:[350,270], round:[245,370], X:[550], Y:[760]
     };
     if (name === 'throw') { this.burst(1700,.17,.13); return; }
+    if (name === 'brush') { this.burst(3000,.075,.11); this.tone(606,.095,.09,0,'triangle',430); return; }
+    if (name === 'crowd') { this.burst(1200,.59,.18); this.burst(480,.43,.14); return; }
     if (name === 'bounce') { this.burst(2050,.11,.22); this.tone(370,.14,.16,0,'triangle',142); return; }
     if (name === 'miss') { this.burst(460,.10,.12); return; }
     if (name === 'hit') { this.burst(800,.10,.29); this.tone(180,.10,.25,0,'triangle',65); return; }

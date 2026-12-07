@@ -1,7 +1,8 @@
-import {walkMatch, gameStats} from './game.js';
+import {walkMatch, gameStats, PHYSICS_VERSION} from './game.js';
 import {dailyFor, dailyConfig, isDailyBetter} from './daily.js';
 import {DARTS, PARTS} from './equipment.js';
 import {EVENTS, settle} from './career.js';
+import {pressureConfig} from './challenges.js';
 
 export const validId = id => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id);
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)),n => n.toString(16).padStart(2,'0')).join('');
@@ -17,20 +18,24 @@ export function cleanGear(data) {
 }
 
 export function cleanSnapshot(raw) {
-  if (!raw || raw.rules !== 1 || !validId(raw.id) || !Array.isArray(raw.log) || raw.log.length > 1024) return null;
+  if (!raw || ![1,PHYSICS_VERSION].includes(raw.rules) || !validId(raw.id) || !Array.isArray(raw.log) || raw.log.length > 1024) return null;
   const source = raw.config;
   if (!source || !['501','cricket','count'].includes(source.mode)) return null;
   const config = {
-    mode:source.mode,level:Number.isInteger(source.level) && source.level >= 0 && source.level < 6 ? source.level : 0,
+    mode:source.mode,rules:raw.rules,level:Number.isInteger(source.level) && source.level >= 0 && source.level < 6 ? source.level : 0,
     out:['double','master','open'].includes(source.out) ? source.out : 'open',
     fat:source.fat === true,first:source.first === 1 ? 1 : 0,cork:source.cork === true
   };
-  if (source.daily) {
+  if (source.pressure) {
+    const match = pressureConfig(source.pressure);
+    if (!match || raw.rules === 1 || match.mode !== config.mode) return null;
+    Object.assign(config,match,{first:0,cork:false,fat:false});
+  } else if (source.daily) {
     const daily = dailyFor(source.daily.date);
     if (!daily || dailyConfig(daily).mode !== config.mode) return null;
     Object.assign(config,dailyConfig(daily),{first:0,cork:false,fat:false});
   } else if (source.career) {
-    const event = EVENTS[source.index];
+    const event = Number.isInteger(source.index) ? EVENTS[source.index] : null;
     if (!event || ![0,1].includes(source.stage) || !Number.isSafeInteger(source.leg) ||
         source.leg < 0 || event.opponents[source.stage] !== config.level ||
         event.format[source.leg % event.format.length] !== config.mode || config.out !== event.out) return null;
@@ -39,16 +44,16 @@ export function cleanSnapshot(raw) {
   }
   const safe = value => Number.isFinite(value) && Math.abs(value) < 2048;
   if (raw.log.some(row => !Array.isArray(row) || row.length !== 4 || !row.every(safe))) return null;
-  return {id:raw.id,rules:1,config,gear:cleanGear(raw.gear),log:raw.log};
+  return {id:raw.id,rules:raw.rules,config,gear:cleanGear(raw.gear),log:raw.log};
 }
 
 export function makeSnapshot(match) {
   // Once the starter is known the throw stream still needs its original starting side to replay the bull-off.
-  return {id:match.id,rules:1,config:match.game.config,gear:match.equipment,log:match.game.log};
+  return {id:match.id,rules:match.game.rules,config:match.game.config,gear:match.equipment,log:match.game.log};
 }
 
 export function resumeSnapshot(snapshot) {
-  return walkMatch(snapshot.config,snapshot.log);
+  return walkMatch({...snapshot.config,rules:snapshot.rules},snapshot.log);
 }
 
 export function settleMatch(profile, match, now = new Date()) {
@@ -58,7 +63,14 @@ export function settleMatch(profile, match, now = new Date()) {
   const day = game.config.daily;
   let summary;
   profile.replays.unshift(replay);
-  if (day) {
+  if (game.config.pressure) {
+    const challenge = game.config.pressure;
+    const p = gameStats(game,0);
+    const prior = profile.pressureBest[challenge];
+    const improved = game.result.winner === 0 && (!prior || prior.darts > p.darts);
+    if (improved) profile.pressureBest[challenge] = {id:match.id,darts:p.darts};
+    summary = {p,prize:0,pressureBest:improved,record:{score:game.players[0].score,rival:game.players[1].score}};
+  } else if (day) {
     const p = gameStats(game,0);
     const result = {id:match.id,score:game.players[0].score,darts:p.darts};
     if (isDailyBetter(day,result,profile.dailyBest[day.date])) profile.dailyBest[day.date] = result;
@@ -71,19 +83,30 @@ export function settleMatch(profile, match, now = new Date()) {
     summary = settle(profile,game,match.id,now);
   }
   profile.active = null;
-  const pinned = new Set([profile.bestReplay,...Object.values(profile.dailyBest).map(entry => entry.id)]);
+  const pinned = new Set([profile.bestReplay,...Object.values(profile.dailyBest).map(entry => entry.id),...Object.values(profile.pressureBest).map(entry => entry.id)]);
   profile.replays = profile.replays.filter(({id},i) => i < 12 || pinned.has(id));
   return summary;
 }
 
 export function framesFor(snapshot) {
   const frames = [];
-  const game = walkMatch(snapshot.config,snapshot.log,(state,outcome,side,pair) => {
+  const game = walkMatch({...snapshot.config,rules:snapshot.rules},snapshot.log,(state,outcome,side,pair) => {
     frames.push({cork:outcome.phase === 'cork',round:state.round,pair,side, dart:outcome.dart,
       darts:outcome.phase === 'cork' ? [outcome.dart] : [...state.darts],
       scores:state.players.map(player => player.score),
       marks:state.mode === 'cricket' ? state.players.map(player => ({...player.marks})) : null,
-      bust:outcome.awards.includes('Bust'),winner:outcome.winner,tied:outcome.tied});
+      bust:outcome.awards.includes('Bust'), close:outcome.result?.reason === 'checkout', winner:outcome.winner,tied:outcome.tied});
   });
   return game?.result ? frames : [];
+}
+
+export function highlights(frames) {
+  const picks = [];
+  for (const [name,index] of [
+    ['擲牛決先手',frames.findIndex(frame => frame.cork && frame.winner != null)],
+    ['擦鏢偏轉',frames.findIndex(frame => frame.dart.contact === 'brush')],
+    ['彈鏢',frames.findIndex(frame => frame.dart.contact === 'bounce')],
+    [frames.at(-1)?.close ? '決勝結鏢' : '最後一鏢',frames.length-1]
+  ]) if (index >= 0 && !picks.some(pick => pick.index === index)) picks.push({name,index});
+  return picks.sort((a,b) => a.index-b.index);
 }
