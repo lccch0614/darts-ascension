@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {point,checkout,hitAt} from '../js/scoring.js';
 import {framesFor,resumeSnapshot} from '../js/session.js';
+import {fresh} from '../js/save.js';
 
 const cdp = process.env.DARTS_CDP ?? 'http://127.0.0.1:9237';
 const url = process.env.DARTS_URL ?? 'http://127.0.0.1:8237';
@@ -439,6 +440,73 @@ async function checkV16() {
   console.log('PASS — 96 checkout, Cricket comeback, replay jump, reload, and Side Bull reveal.');
 }
 
+async function checkV19() {
+  assert.match(await evalIn('document.title'),/v1\.9/);
+  await go('training');
+  assert.equal(await evalIn(`${q('[data-setting="difficulty"]')}.value`),'competitive');
+  await tap('#screen '+action('nav','lab'));
+  assert.equal(await evalIn(`document.querySelectorAll(${JSON.stringify(action('lab-start'))}).length`),4);
+  await tap(action('lab-start','legacy'));
+  await size('60-dart lab');
+  await tap('.board');
+  assert.equal(await ready(),'throw');
+  await cast(20,'T');
+  assert.equal(await ready(),'throw');
+  assert.match(await read('#match-tip'),/T20 · 1 \/ 20/);
+  await tap(action('leave'));
+  assert.match(await read('#screen h1'),/60 鏢校準/);
+  await image('v1.9-accuracy-lab');
+
+  await go('quick');
+  await setSelect('[data-setting="difficulty"]','champion');
+  await tap(action('mode','count'));
+  await tap(action('quick-start'));
+  await size('Champion Count-Up');
+  await tap('#throw-button');
+  assert.equal(await evalIn(`${q('#sweep-clock')}.hidden`),false);
+  await tap(action('match-info'));
+  await wait(2300);
+  assert.equal(await evalIn(`${q('#match-dialog')}.open`),true);
+  assert.equal(await read('#throw-button'),'鎖定 X 軸');
+  await tap(action('close-dialog'));
+  await until(`${q('#match-tip')}?.textContent.includes('鎖定超時')`);
+  await ready();
+  assert.equal(await evalIn(`JSON.parse(localStorage.getItem('darts-ascension')).active.log.length`),1);
+  assert.equal(await read('#dart-strip div:first-child b'),'MISS');
+  await image('v1.9-champion-timeout');
+
+  const old = {...fresh(),trophies:[0,1,2,3,4]};
+  delete old.season;
+  delete old.settings.difficulty;
+  await evalIn(`localStorage.setItem('darts-ascension',${JSON.stringify(JSON.stringify(old))}); true`);
+  await call('Page.reload');
+  await until(q('.hero')+' !== null');
+  await go('career');
+  assert.match(await read('.pressure-card h2'),/第 1 季 · 第 4 種子/);
+  assert.equal(await evalIn(`document.querySelectorAll('.season-line li').length`),3);
+  await image('v1.9-title-defense');
+  await tap(action('event-start','5'));
+  assert.match(await read('#round'),/^SIDE BULL/);
+  assert.equal(await evalIn(`JSON.parse(localStorage.getItem('darts-ascension')).active.config.season.year`),1);
+  await call('Page.reload');
+  await until(q('.resume-card')+' !== null');
+  await tap(action('resume'));
+  assert.match(await read('#round'),/^SIDE BULL/);
+
+  const testProfile = fresh();
+  testProfile.settings = {...testProfile.settings,difficulty:'arcade',skip:true,skipFlight:true};
+  await evalIn(`localStorage.setItem('darts-ascension',${JSON.stringify(JSON.stringify(testProfile))}); true`);
+  await call('Page.reload');
+  await until(q('.hero')+' !== null');
+  await go('pressure');
+  await tap(action('pressure-start','checkout-96'));
+  assert.match(await read('#turn'),/對手一鏢可勝/);
+  assert.equal(await evalIn(`${q('.turn-line')}.dataset.threat`),'true');
+  await image('v1.9-match-point');
+  assert.deepEqual(errors,[]);
+  console.log('v1.9 mobile: dual-axis-only interaction, legacy benchmark, Champion timer/pause/MISS, old champion migration, Side Bull resume, and match-point warning passed');
+}
+
 async function checkModes(mode) {
   await go('settings');
   await tap('[data-setting=skip]');
@@ -614,7 +682,9 @@ try {
   if (origin !== 'null') await call('Storage.clearDataForOrigin',{origin,storageTypes:'local_storage'});
   await call('Page.navigate',{url});
   await until(q('.hero')+' !== null');
-  if (process.env.DARTS_V16_MODE) {
+  if (process.env.DARTS_V19_ONLY === '1') {
+    await checkV19();
+  } else if (process.env.DARTS_V16_MODE) {
     await checkModes(process.env.DARTS_V16_MODE);
   } else if (process.env.DARTS_V16_ONLY === '1') {
     await checkV16();
