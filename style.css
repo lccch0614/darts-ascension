@@ -303,3 +303,25 @@ dialog p { color: var(--muted); font-size: .87rem; }
 .replay-panel input[type=range] { width: 100%; }
 .daily-result { margin-top: 12px; grid-template-columns: 1fr; }
 @media (prefers-reduced-motion: reduce) { .strike-cue[data-hit="bounce"]::before { animation: none; } }
+
+.board { cursor: default; touch-action: manipulation; }
+.scan-guides { pointer-events: none; }
+.scan-x,.scan-y { stroke: #d4ff88; stroke-width: var(--scan-width,1.5); filter: drop-shadow(0 0 3px #c3fe7caa); }
+.scan-x.locked { stroke: #6ce9ff; stroke-dasharray: 5 3; }
+.scan-dot { fill: #f5ffde; stroke: #25341a; stroke-width: 1.4; }
+.strike-cue[data-hit="brush"] { --strike-color: #74eadb !important; }
+.strike-cue[data-hit="brush"][data-motion="full"]::before {
+  content: ""; position: absolute; inset: -12px; border: 1px solid currentColor;
+  animation: strike-ring .26s ease-out both;
+}
+.score-beat { background: #cfff8c25; }
+.match-wrap[data-pressure="true"] .turn-line { border-block: 1px solid #a96238; background: #74401e32; }
+.award[data-type="SIDE BULL"] { border-color: #79e8da; box-shadow: inset 0 0 80px #22ccb542; }
+.award[data-type="MATCH POINT"] { background: radial-gradient(ellipse,#7f3d2975,#0b130de0 67%); }
+.award[data-type="DECIDING LEG"] { background: linear-gradient(145deg,#a25b2f85,#131811e0 42%,#5d322980); }
+.award[data-type="CHAMPION"] { background: radial-gradient(ellipse,#966927b8,#130c08ed 72%); }
+.award[data-type="Ton 80"] { background: linear-gradient(145deg,#5b2712e9,#12130ece); }
+.award[data-type="Hat Trick"] { background: radial-gradient(ellipse,#106356be,#09211ae9 68%); }
+.highlight-strip { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.highlight-strip .btn { min-height: 36px; }
+.pressure-card { border-color: #915d39; }
