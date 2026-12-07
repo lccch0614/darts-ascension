@@ -1,7 +1,7 @@
 import {Game, MODES} from './game.js';
-import {point, hitAt, TARGETS} from './scoring.js';
-import {boardSVG, svgPoint, aimMarker, dartMarkers, feedbackMarkers, impactLabel} from './board.js';
-import {position, landing} from './throw.js';
+import {point, hitAt, canFinish, TARGETS} from './scoring.js';
+import {boardSVG, scanGuides, aimMarker, dartMarkers, feedbackMarkers, impactLabel} from './board.js';
+import {SCAN_LIMIT, scanPoint} from './throw.js';
 import {aiThrow, OPPONENTS} from './ai.js';
 import {AnimationManager} from './animation.js';
 import {AudioManager} from './audio.js';
@@ -9,7 +9,8 @@ import {DARTS, PARTS, buy, gearFor} from './equipment.js';
 import {EVENTS, startEvent, eventConfig} from './career.js';
 import {load, save, parseSave} from './save.js';
 import {dailyFor, dailyConfig, dailyLabel} from './daily.js';
-import {cleanGear, makeSnapshot, resumeSnapshot, newId, settleMatch, framesFor} from './session.js';
+import {cleanGear, makeSnapshot, resumeSnapshot, newId, settleMatch, framesFor, highlights} from './session.js';
+import {PRESSURE, pressureConfig} from './challenges.js';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app');
@@ -19,7 +20,7 @@ const pct = (n,total) => total ? (100*n/total).toFixed(1)+'%' : '—';
 const esc = value => String(value).replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const iv = {home:'M3 11 12 4l9 7v9h-6v-6H9v6H3z',career:'M8 20h8m-4-4v4M7 4h10v6a5 5 0 0 1-10 0V4Zm0 2H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4',quick:'m13 2-9 12h7l-1 8 10-13h-8z',training:'M12 2v4m0 12v4M2 12h4m12 0h4m-3 0a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-7-2v4m-2-2h4',shop:'M3 7h18l-2 13H5L3 7Zm5 0V5a4 4 0 0 1 8 0v2',gear:'m3 21 6-6m0 0L18 4l2 2L9 15Zm4-5-2-5 7-2 4 4-2 7-5-2',profile:'M20 21a8 8 0 0 0-16 0m12-12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',records:'M5 3h14v18H5zm3 5h8m-8 4h8m-8 4h5',trophies:'M12 2 8 5 3 5 3 10 1 14l4 3 1 5 6-2 6 2 1-5 4-3-2-4V5h-5z',settings:'m9 3 6 0 1 3 3 1 2 5-2 2v4l-4 2-3-1-3 1-4-2v-4l-2-2 2-5 3-1z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',more:'M5 12h1m5 0h2m5 0h1',arrow:'M4 12h16m-6-6 6 6-6 6',back:'M20 12H4m6-6-6 6 6 6',sound:'M4 9h4l5-4v14l-5-4H4zm13-1a5 5 0 0 1 0 8m2-10a8 8 0 0 1 0 12'};
 const icon = name => `<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="${iv[name] ?? iv.training}"/></svg>`;
-const tabs = {home:'首頁',career:'職業生涯',quick:'快速比賽',training:'練習場',daily:'每日挑戰',shop:'裝備商店',gear:'個人裝備',profile:'玩家資料',records:'比賽紀錄',trophies:'成就及獎盃',settings:'遊戲設定',more:'更多'};
+const tabs = {home:'首頁',career:'職業生涯',quick:'快速比賽',training:'練習場',daily:'每日挑戰',pressure:'關鍵局挑戰',shop:'裝備商店',gear:'個人裝備',profile:'玩家資料',records:'比賽紀錄',trophies:'成就及獎盃',settings:'遊戲設定',more:'更多'};
 const mobileTabs = ['home','career','quick','shop','more'];
 const {profile:initial,notice} = load();
 let profile = initial;
@@ -65,7 +66,7 @@ function resumeCard() {
   const match = profile.active;
   if (!match) return '';
   const {config} = match;
-  const label = config.daily ? '每日挑戰' : config.career ? config.venue+' · '+MODES[config.mode] : MODES[config.mode];
+  const label = config.pressure ? PRESSURE[config.pressure].name : config.daily ? '每日挑戰' : config.career ? config.venue+' · '+MODES[config.mode] : MODES[config.mode];
   return `<section class="panel resume-card"><h2>繼續未完比賽</h2><p class="muted">${label}</p>
     <div class="two-actions">${btn('繼續投擲','resume')}${btn('放棄本局','discard','','secondary')}</div></section>`;
 }
@@ -81,6 +82,17 @@ function dailyPage() {
     <p class="muted">${daily.kind === 'checkout' ? '九鏢內用 Double 結鏢。Bust 後按原局規則回分。' : '八個回合，Bull 和 Triple 計分。彈鏢同樣消耗一鏢。'}</p>
     <div class="dashboard-stats daily-result">${stat(bestLabel,'今日最佳')}</div>
     <div class="two-actions">${btn('開始挑戰','daily-start')}${hasReplay(best?.id) ? btn('最佳回放','replay',best.id,'secondary') : ''}</div></section>`;
+}
+
+function pressurePage() {
+  return title('CLUTCH DARTS','關鍵局挑戰','由關鍵比分開始。每關只得一個出鏢回合。')+
+    Object.entries(PRESSURE).map(([id,scenario]) => {
+      const best = profile.pressureBest[id];
+      return `<article class="panel pressure-card"><h2>${scenario.name}</h2><p>${scenario.description}</p>
+        <p class="muted">${best ? '最佳 · '+best.darts+' 鏢勝出' : '尚未過關'}</p>
+        <div class="two-actions">${btn('開始挑戰','pressure-start',id)}
+        ${hasReplay(best?.id) ? btn('最佳精華','replay',best.id,'secondary') : ''}</div></article>`;
+    }).join('');
 }
 
 function home() {
@@ -100,6 +112,7 @@ function home() {
     </section>
     <section class="shortcut-list">
       <button data-action="nav" data-value="quick">${icon('quick')}<span><strong>快速比賽</strong><small>501・CRICKET・COUNT-UP</small></span>${icon('arrow')}</button>
+      <button data-action="nav" data-value="pressure">${icon('training')}<span><strong>關鍵局挑戰</strong><small>最後三鏢 · 賽點反擊</small></span>${icon('arrow')}</button>
       <button data-action="nav" data-value="daily">${icon("training")}<span><strong>每日挑戰</strong><small>固定賽例・挑戰個人最佳</small></span>${icon("arrow")}</button>
       <button data-action="nav" data-value="training">${icon('training')}<span><strong>進入練習場</strong><small>雙軸投擲及鏢路訓練</small></span>${icon('arrow')}</button>
     </section>`;
@@ -132,7 +145,7 @@ function quickPage() {
     </section>${btn('開始比賽 '+icon('arrow'),'quick-start','','primary wide')}`;
 }
 function training() {
-  const drills = [['guided','雙軸入門','由慢到快練習鎖定指針，觀察最近 10 鏢落點。'],['free','自由練習','點按靶面任意區域，練習雙軸鎖定。'],['bull','Bull 專項','反覆練習命中外牛或內牛。'],['triple','Triple 20 專項','把落點保持在 T20 窄環內。'],['double','Double Out 專項','按回合練習 D16、D20、D8 及 D-Bull。']];
+  const drills = [['guided','雙軸入門','由慢到快練習鎖定指針，觀察最近 10 鏢落點。'],['free','自由練習','用 X／Y 掃瞄線練習任何分區。'],['bull','Bull 專項','反覆練習命中外牛或內牛。'],['triple','Triple 20 專項','把落點保持在 T20 窄環內。'],['double','Double Out 專項','按回合練習 D16、D20、D8 及 D-Bull。']];
   return title('TRAINING','練習場','不限鏢數，觀察落點偏差及命中率。')+`<section class="shortcut-list drills">${drills.map(([key,label,desc]) => `<button data-action="drill" data-value="${key}">${icon('training')}<span><strong>${label}</strong><small>${desc}</small></span>${icon('arrow')}</button>`).join('')}</section>`;
 }
 function inventory(ownedOnly) {
@@ -140,7 +153,7 @@ function inventory(ownedOnly) {
   const ownedList = market === 'parts' ? profile.ownedParts : profile.owned;
   const equipment = gearFor(profile);
   return title(ownedOnly ? 'MY DARTS' : 'PRO SHOP',ownedOnly ? '個人裝備' : '裝備商店',
-    ownedOnly ? '目前使用 '+equipment.name+' · 指針 '+Math.round(equipment.speed*100)+'% · Perfect Zone '+equipment.zone+'%' : '裝備可調整指針與落點容錯。')+
+    ownedOnly ? '目前使用 '+equipment.name+' · 指針 '+Math.round(equipment.speed*100)+'% · 掃瞄線 '+equipment.zone : '裝備可調整指針掃瞄速度及線條。')+
     `<div class="choice-row"><button data-action="market" data-value="darts" class="choice ${market==='darts'?'selected':''}" aria-pressed="${market==='darts'}">整鏢</button>
     <button data-action="market" data-value="parts" class="choice ${market==='parts'?'selected':''}" aria-pressed="${market==='parts'}">部件</button></div>
     <section class="${market === 'parts' ? 'parts-list' : 'dart-list'}">${items.filter(item => !ownedOnly || ownedList.includes(item.id)).map(item => {
@@ -156,7 +169,7 @@ function inventory(ownedOnly) {
         <div class="product-info"><div><span class="eyebrow">${isPart ? item.label : item.grade}</span><h2>${item.name}</h2></div>${controls}</div>
         <p>${isPart ? item.description : item.text}</p>
         ${isPart ? `<div class="product-spec">${item.stat.toUpperCase()}</div>` :
-          `<div class="product-spec"><span>指針 <b>${Math.round(item.speed*100)}%</b></span><span>PERFECT ZONE <b>${item.zone}%</b></span></div>`}
+          `<div class="product-spec"><span>指針 <b>${Math.round(item.speed*100)}%</b></span><span>掃瞄線 <b>${item.zone}</b></span></div>`}
       </article>`;
     }).join('') || '<p class="muted">尚未擁有部件。</p>'}</section>
     ${!ownedOnly ? `<button data-action="nav" data-value="records" class="text-btn tail">查看金錢紀錄 ${icon('arrow')}</button>` : ''}`;
@@ -192,15 +205,15 @@ function settings() {
   <div class="two-actions">${btn('匯出存檔','export','','secondary')}${btn('匯入存檔','import','','secondary')}</div><input type="file" id="import-file" hidden accept=".json,application/json"></section>`;
 }
 function more() {
-  const pages = ['training','daily','gear','profile','records','trophies','settings'];
+  const pages = ['training','daily','pressure','gear','profile','records','trophies','settings'];
   return title('PLAYER MENU','更多')+`<section class="shortcut-list drills">${pages.map(key => `<button data-action="nav" data-value="${key}">${icon(key)}<span><strong>${tabs[key]}</strong></span>${icon('arrow')}</button>`).join('')}</section>`;
 }
-const views = {home,career,quick:quickPage,training,daily:dailyPage,shop:()=>inventory(false),gear:()=>inventory(true),profile:playerPage,records,trophies,settings,more};
+const views = {home,career,quick:quickPage,training,daily:dailyPage,pressure:pressurePage,shop:()=>inventory(false),gear:()=>inventory(true),profile:playerPage,records,trophies,settings,more};
 function render(next = page) {
   const changed = page !== next;
   if (replayView) { clearTimeout(replayView.timer); replayView = null; }
   page = next;
-  app.innerHTML = shell((['home','career','quick','daily'].includes(next) ? resumeCard() : '')+views[next]());
+  app.innerHTML = shell((['home','career','quick','daily','pressure'].includes(next) ? resumeCard() : '')+views[next]());
   if (changed) window.scrollTo(0,0);
 }
 
@@ -222,17 +235,17 @@ function canStart() {
 function begin(config, from = page, snapshot = null) {
   const game = snapshot ? resumeSnapshot(snapshot) : new Game(config);
   if (!game || (!snapshot && game.mode !== 'practice' && !canStart())) return;
-  const equipment = snapshot?.gear ?? cleanGear(config.daily ? null : profile);
+  const equipment = snapshot?.gear ?? cleanGear(config.daily || config.pressure ? null : profile);
   const match = {id:snapshot?.id ?? newId(),game,from,equipment,gear:gearFor(equipment),recent:[],stage:'aim',aim:null,frame:0};
-  match.aim = drillAim(game);
+  match.aim = null;
   if (game.mode !== 'practice' && !snapshot) { profile.active = makeSnapshot(match); persist(); }
   run = match;
   page = 'match';
-  app.innerHTML = `<main class="match-wrap" id="screen" data-venue="${config.career ? config.index : 'quick'}">
+  app.innerHTML = `<main class="match-wrap" id="screen" data-pressure="${Boolean(config.pressure || (config.career && config.wins[0]>0 && config.wins[0]===config.wins[1]))}" data-venue="${config.career ? config.index : 'quick'}">
     <header class="match-head">
       <button type="button" class="icon-btn" data-action="leave" aria-label="退出比賽">${icon('back')}</button>
       <div><span class="eyebrow">${config.venue ?? (config.mode === 'practice' ? 'TRAINING FLOOR' : 'QUICK MATCH')}</span>
-      <h1>${config.daily ? '每日挑戰' : MODES[config.mode]}</h1></div>
+      <h1>${config.pressure ? PRESSURE[config.pressure].name : config.daily ? '每日挑戰' : MODES[config.mode]}</h1></div>
       <button type="button" class="icon-btn" data-action="match-info" aria-label="查看回合紀錄">${icon('records')}</button>
     </header>
     <section class="match-score" id="score"></section>
@@ -244,37 +257,26 @@ function begin(config, from = page, snapshot = null) {
     <div id="dart-strip" class="dart-strip"></div>
     <div id="match-tip" class="match-tip"></div>
     <div class="throw-controls">
-      <div class="aim-readout"><span>瞄準 <b id="aim-label"></b></span><span id="phase-label"></span></div>
+      <div class="aim-readout"><span>落點 <b id="aim-label"></b></span><span id="phase-label"></span></div>
       <div class="timing">
-        <div class="timing-x"><b>X</b><div class="track" data-axis="X"><i class="perfect"></i><i class="needle"></i></div></div>
-        <div class="timing-y"><b>Y</b><div class="track" data-axis="Y"><i class="perfect"></i><i class="needle"></i></div></div>
+        <div class="timing-x"><b>X</b><div class="track" data-axis="X"><i class="needle"></i></div></div>
+        <div class="timing-y"><b>Y</b><div class="track" data-axis="Y"><i class="needle"></i></div></div>
       </div>
       <button type="button" id="throw-button" class="btn primary throw-button" data-action="throw"></button>
     </div>
     <dialog id="match-dialog"><div id="dialog-content"></div></dialog>
     </main>`;
   const board = $('.board');
-  board.setAttribute('tabindex','0');
-  board.addEventListener('pointerdown',event => {
-    if (['aim','X'].includes(match.stage) && match.game.turn === 0) pickAim(match,svgPoint(board,event));
-  });
-  board.addEventListener('keydown',event => {
-    const move = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
-    if (!move || !['aim','X'].includes(match.stage) || match.game.turn !== 0) return;
-    event.preventDefault();
-    const by = event.shiftKey ? 1 : 5;
-    pickAim(match,{x:match.aim.x+move[0]*by,y:match.aim.y+move[1]*by});
-  });
   $('#throw-button').addEventListener('pointerdown',event => {
     if (event.button !== 0) return;
     audio.unlock(); audio.preload();
     lock(match,event.timeStamp);
   });
   board.querySelectorAll('text').forEach(el => el.setAttribute('stroke','none'));
-  $('.timing').style.setProperty('--zone',match.gear.zone+'%');
+  board.style.setProperty('--scan-width',String(.9+match.gear.zone*.07));
   fx.mount();
   window.scrollTo(0,0);
-  aimMarker(board,game.turn === 0 ? match.aim : null);
+  drawTarget(match);
   dartMarkers(board,game.darts,game.turn === 1);
   if (game.result) {
     match.summary = settleMatch(profile,match);
@@ -284,15 +286,23 @@ function begin(config, from = page, snapshot = null) {
     if (match.summary) showResult(match);
     return;
   }
-  if (game.turn === 1) opponentTurn(match);
-  else updateMatch();
+  const decider = config.career && config.wins[0] > 0 && config.wins.every(wins =>
+    wins === Math.ceil(EVENTS[config.index].format.length/2)-1);
+  if (!snapshot && (decider || config.pressure) && !profile.settings.skip && !fx.reduced) {
+    match.stage = 'busy';
+    updateMatch();
+    audio.play('crowd');
+    audio.play('DECIDING LEG');
+    fx.award('DECIDING LEG',profile.name,config.pressure ? PRESSURE[config.pressure].description : '賽點 · 先擲牛決定先手')
+      .then(() => { if (run === match) nextThrow(match); });
+  } else nextThrow(match);
   audio.play('round');
 }
 
-function pickAim(match,p) {
-  match.aim = {x:Math.max(-188,Math.min(188,p.x)),y:Math.max(-188,Math.min(188,p.y))};
-  aimMarker($('.board'),match.aim);
-  $('#aim-label').textContent = impactLabel(match.aim,match.game.fat);
+function drawTarget(match) {
+  const game = match.game;
+  const target = game.deciding || ['guided','triple','bull','double'].includes(game.config.drill);
+  aimMarker($('.board'),target && game.turn === 0 ? drillAim(game) : null);
 }
 
 function scoreCard(game,side) {
@@ -334,19 +344,20 @@ function updateMatch() {
     });
     $('#dart-strip').innerHTML = distances.join('');
   }
-  const tips = {guided:'雙軸入門 · '+drillSpeed(game)+'% 速度',free:'自由選擇靶面落點',bull:'目標 · Bull',triple:'目標 · T20',double:'目標 · '+hitAt(drillAim(game)).label};
+  const tips = {guided:'雙軸入門 · '+drillSpeed(game)+'% 速度',free:'鎖定 X，再鎖定 Y',bull:'目標 · Bull',triple:'目標 · T20',double:'目標 · '+hitAt(drillAim(game)).label};
   const route = game.turn === 0 && !game.result && !game.bust && game.route;
   const out = {open:'Open Out',master:'Master Out',double:'Double Out'};
   const recent = run.recent.at(-1);
   const tip = game.deciding ? (run.corkNotice ?? 'SIDE BULL · 各擲一鏢，較近牛心者先手') :
-    run.corkNotice ?? (game.config.daily ? dailyLabel(game.config.daily)+(route ? ' · '+route.map(step=>step.h.label).join(' → ') : '') :
+    run.corkNotice ?? (game.config.pressure ? (route ? '賽點 · '+route.map(step => step.h.label).join(' → ') :
+      PRESSURE[game.config.pressure].description) : game.config.daily ? dailyLabel(game.config.daily)+(route ? ' · '+route.map(step=>step.h.label).join(' → ') : '') :
       game.mode === '501' ? (route ? 'CHECKOUT　'+route.map(step => step.h.label).join(' → ') :
     out[game.config.out] + (game.fat ? ' · Fat Bull' : ' · Split Bull')) : game.mode === 'practice' ? tips[game.config.drill] :
     game.mode === 'cricket' ? 'STANDARD CRICKET · MARKS' : 'COUNT-UP · 24 鏢');
   $('#match-tip').textContent = tip + (recent ? ` · X ${signed(recent.landing.x-recent.aim.x)} / Y ${signed(recent.landing.y-recent.aim.y)}` : '');
   $('#match-tip').classList.toggle('cork-note',game.deciding || Boolean(run.corkNotice));
-  $('#aim-label').textContent = game.turn === 0 && !game.result ? impactLabel(aim,game.fat) : '—';
-  $('#phase-label').textContent = stage === 'X' || stage === 'Y' ? '鎖定時機 · '+stage : game.turn === 0 && stage === 'aim' ? '點按靶面選擇落點' : '';
+  $('#aim-label').textContent = aim && game.turn === 0 && !game.result ? impactLabel(aim,game.fat) : '—';
+  $('#phase-label').textContent = stage === 'X' || stage === 'Y' ? '鎖定時機 · '+stage : game.turn === 0 && stage === 'aim' ? '先鎖左右，再鎖上下' : '';
   const labels = {aim:game.deciding ? '擲牛 · 開始投擲' : '開始投擲', X:'鎖定 X 軸',Y:'鎖定 Y 軸並投出',busy:game.turn ? 'AI 投擲中' : '飛鏢投出',done:'賽事結果'};
   const button = $('#throw-button');
   button.textContent = labels[stage];
@@ -355,51 +366,54 @@ function updateMatch() {
 }
 
 function needle(axis,value) {
-  const track = `[data-axis="${axis}"] .needle`;
-  $(track).style.setProperty('--position',((axis === 'Y' ? -value : value)*50+50)+'%');
+  const needle = `[data-axis="${axis}"] .needle`;
+  $(needle).style.setProperty('--position',((value/SCAN_LIMIT)*50+50)+'%');
 }
 const signed = value => (value >= 0 ? '+' : '−') + Math.abs(value).toFixed(1);
 const drillSpeed = game => game.players[0].darts < 3 ? 65 : game.players[0].darts < 6 ? 82 : 100;
-function timingValue(match, now) {
-  const axis = match.stage;
-  const offset = (axis === 'X' ? 184 : 433) + (match.game.players[0].darts % 7)*31;
-  const gear = match.game.config.drill === 'guided'
-    ? {...match.gear,speed:match.gear.speed*drillSpeed(match.game)/100} : match.gear;
-  return position(now-match.started+offset,axis,gear);
-}
-function animateTiming(match) {
+
+function animateTiming(match, now = performance.now()) {
   if (run !== match || !['X','Y'].includes(match.stage)) return;
-  needle(match.stage,timingValue(match,performance.now()));
-  match.frame = requestAnimationFrame(() => animateTiming(match));
+  const axis = match.stage;
+  const offset = axis === 'X' ? 460 : 810;
+  const training = match.game.config.drill === 'guided' ? drillSpeed(match.game)/100 : 1;
+  const speed = match.gear.speed*training*(axis === 'X' ? match.gear.axisX : match.gear.axisY);
+  const value = scanPoint(Math.max(0,now-match.started)+offset,axis,speed);
+  match.pointer = value;
+  needle(axis,value);
+  const board = $('.board');
+  if (axis === 'X') scanGuides(board,value);
+  else {
+    scanGuides(board,match.x,value,true);
+    $('#aim-label').textContent = impactLabel({x:match.x,y:value},match.game.fat);
+  }
+  match.frame = requestAnimationFrame(time => animateTiming(match,time));
 }
+
 function lock(match,timestamp) {
   if (!match || run !== match || match.game.turn !== 0) return;
-  const {stage,gear} = match;
+  const {stage} = match;
   if (stage === 'busy' || stage === 'done') return;
-  const t = Math.max(0,timestamp-match.started);
+  cancelAnimationFrame(match.frame);
   if (stage === 'aim') {
     if (!match.game.deciding) match.corkNotice = null;
     match.stage = 'X';
     match.started = timestamp;
     needle('Y',0);
-    delete $('.timing').dataset.perfectX;
-    delete $('.timing').dataset.perfectY;
+    animateTiming(match);
+  } else if (stage === 'X') {
+    audio.play('X');
+    match.x = match.pointer;
+    match.stage = 'Y';
+    match.started = timestamp;
     animateTiming(match);
   } else {
-    const value = timingValue(match,match.started+t);
-    $('.timing').dataset['perfect'+stage] = String(Math.abs(value)*100 <= gear.zone);
-    audio.play(stage);
-    needle(stage,value);
-    if (stage === 'X') {
-      match.x = value;
-      match.stage = 'Y';
-      match.started = timestamp;
-    } else {
-      match.stage = 'busy';
-      cancelAnimationFrame(match.frame);
-      const aim = {...match.aim};
-      applyThrow(match,landing(aim,match.x,-value,gear,t),aim);
-    }
+    audio.play('Y');
+    const point = {x:match.x,y:match.pointer};
+    match.stage = 'busy';
+    match.aim = point;
+    scanGuides($('.board'),null);
+    applyThrow(match,point,point);
   }
   updateMatch();
 }
@@ -410,7 +424,10 @@ async function applyThrow(match,p,aim) {
   const side = game.turn;
   audio.play('throw');
   const board = $('.board');
-  await fx.fly(board,p,side === 1);
+  const planned = game.preview(p);
+  const close = !game.deciding && game.mode === '501' && game.active.score === planned.hit.score &&
+    canFinish(planned.hit,game.config.out);
+  await fx.fly(board,planned.landing,side === 1,{entry:p,close,brush:planned.contact === 'brush'});
   if (run !== match) return;
   const outcome = game.throw(p,aim);
   const hit = outcome.dart.hit;
@@ -425,9 +442,12 @@ async function applyThrow(match,p,aim) {
     if (match.recent.length > 10) match.recent.shift();
     feedbackMarkers(board,match.recent);
   }
-  audio.play(bounced ? 'bounce' : hit.m ? 'hit' : 'miss');
+  audio.play(outcome.dart.contact === 'brush' ? 'brush' : bounced ? 'bounce' : hit.m ? 'hit' : 'miss');
   dartMarkers(board,cork ? [outcome.dart] : game.darts,side === 1,!fx.reduced && !profile.settings.skipFlight);
-  fx.strike(board,outcome.dart,side === 1);
+  fx.strike(board,{...outcome.dart,before:hitAt(p,game.fat).label},side === 1);
+  if (!cork && hit.m && !fx.reduced && !profile.settings.skipFlight) {
+    $('#score').animate([{filter:'brightness(1.35)'},{filter:'brightness(1)'}],180);
+  }
   if (cork) {
     const distances = outcome.current ? [outcome.previous,outcome.current].sort((a,b)=>a.side-b.side)
       .map(({valid,distance}) => valid ? fixed(distance) : 'MISS').join(' : ') : '';
@@ -435,10 +455,13 @@ async function applyThrow(match,p,aim) {
       outcome.winner != null ? (outcome.winner ? 'AI 先手' : '你先手')+' · '+distances :
         (side ? 'AI' : '你')+' · '+(hit.m ? fixed(Math.hypot(p.x,p.y)) : 'MISS');
     updateMatch();
-    await pause(profile.settings.skipFlight ? 60 : 520);
+    if (outcome.current && !profile.settings.skip && !fx.reduced) {
+      audio.play('SIDE BULL');
+      await fx.award('SIDE BULL','你 / AI',match.corkNotice);
+    } else await pause(profile.settings.skipFlight ? 50 : 265);
     if (run !== match) return;
     dartMarkers(board,[],false);
-    match.aim = drillAim(game);
+    match.aim = null;
     nextThrow(match);
     return;
   }
@@ -449,18 +472,24 @@ async function applyThrow(match,p,aim) {
   const celebration = outcome.awards.filter(name => name !== 'Bull');
   if (outcome.awards.includes('Bull')) {
     audio.play('Bull');
-    if (!celebration.length) await fx.award('Bull',side ? 'AI' : profile.name);
+
   }
   for (const name of celebration) {
     if (run !== match) return;
+    if (name === 'Game Shot' && outcome.result) continue;
     audio.play(name);
     await fx.award(name,side ? 'AI' : profile.name);
   }
   if (run !== match) return;
   if (outcome.result) {
     const sound = game.result.winner === 0 ? 'Victory' : game.result.winner === 1 ? 'Defeat' : 'draw';
+    const championship = match.summary?.progress === '賽事冠軍';
+    const show = championship ? 'CHAMPION' : game.result.reason === 'checkout' ? 'MATCH POINT' : sound;
     audio.play(sound);
-    await fx.award(sound,profile.name);
+    if (championship) { audio.play('crowd'); audio.play('CHAMPION'); }
+    else if (show === 'MATCH POINT') audio.play('MATCH POINT');
+    await fx.award(show,championship || game.result.winner === 0 ? profile.name : 'AI',
+      show === 'MATCH POINT' ? (game.result.winner === 0 ? '你結鏢勝出' : 'AI 結鏢勝出') : undefined);
     if (run !== match) return;
     audio.play('coin');
     match.stage = 'done';
@@ -475,7 +504,7 @@ async function applyThrow(match,p,aim) {
     dartMarkers($('.board'),[],false);
     if (!game.single) audio.play('change');
     if (!game.turn) audio.play('round');
-    if (game.mode === 'practice' && game.config.drill === 'double') match.aim = drillAim(game);
+
   }
   nextThrow(match);
 }
@@ -484,7 +513,8 @@ function nextThrow(match) {
   if (match.game.turn === 1) opponentTurn(match);
   else {
     match.stage = 'aim';
-    aimMarker($('.board'),match.aim);
+    match.aim = null;
+    drawTarget(match);
     updateMatch();
   }
 }
@@ -509,8 +539,9 @@ function showResult(match) {
   const daily = game.config.daily;
   matchDialog(`<span class="eyebrow">${MODES[game.mode]} · RESULT</span><h2>${endLabel(game)}</h2>
     <div class="result-score">${summary.record.score}${game.single ? '' : ' : '+summary.record.rival}</div>
-    ${game.result.reason === 'roundLimit' && !game.single ? '<p>達到回合上限，按分數及封數決定結果。</p>' : ''}
-    <div class="result-stats">${stat(game.mode === 'cricket' ? fixed(summary.p.mpr) : fixed(summary.p.ppd),game.mode === 'cricket' ? 'MPR' : 'PPD')}${daily ? stat(game.players[0].darts,'已投飛鏢') : stat('+'+fmt(summary.prize)+' G','獎金')}</div>
+    ${game.result.reason === 'roundLimit' && !game.single && !game.config.pressure ? '<p>達到回合上限，按分數及封數決定結果。</p>' : ''}
+    <div class="result-stats">${stat(game.mode === 'cricket' ? fixed(summary.p.mpr) : fixed(summary.p.ppd),game.mode === 'cricket' ? 'MPR' : 'PPD')}${daily || game.config.pressure ? stat(game.players[0].darts,'已投飛鏢') : stat('+'+fmt(summary.prize)+' G','獎金')}</div>
+    ${summary.pressureBest ? '<p class="result-progress">刷新關鍵局最佳</p>' : ''}
     ${summary.dailyBest ? '<p class="result-progress">刷新今日最佳</p>' : ''}
     ${summary.progress ? `<p class="result-progress">${summary.progress}</p>` : ''}
     <div class="two-actions">${btn('返回','match-return','','secondary')}
@@ -548,6 +579,7 @@ function openReplay(id) {
     ${title('MATCH REPLAY','逐鏢回放',snapshot.config.daily ? dailyLabel(snapshot.config.daily) : MODES[snapshot.config.mode])}
     <div class="replay-result" id="replay-result" aria-live="polite"></div>
     <div id="replay-marks"></div>
+    <div class="highlight-strip">${highlights(frames).map(({name,index})=>btn(name,'replay-jump',index,'secondary')).join('')}</div>
     <div class="arena replay-arena">${boardSVG()}</div>
     <label class="field">逐鏢位置<input id="replay-position" type="range" min="1" max="${frames.length}" value="1"></label>
     <div class="replay-keys">${btn('上一鏢','replay-step',-1,'secondary')}
@@ -568,7 +600,8 @@ function paintReplay() {
   const {aim,landing:target} = frame.dart;
   const offset = frame.cork
     ? '距離牛心 '+fixed(Math.hypot(target.x,target.y))
-    : '落點偏差 X '+signed(target.x-aim.x)+' / Y '+signed(target.y-aim.y);
+    : (frame.dart.contact === 'brush' ? hitAt(frame.dart.entry,config.fat).label+' → '+frame.dart.hit.label+' · ' : '')+
+      '落點偏差 X '+signed(target.x-aim.x)+' / Y '+signed(target.y-aim.y);
   const message = frame.cork && frame.tied ? ' · 重擲' : frame.cork && frame.winner != null
     ? (frame.winner ? ' · AI 先手' : ' · 你先手') : frame.bust ? ' · Bust' : '';
   const score = config.daily || config.mode === 'count' ? frame.scores[0] : frame.scores.join(' : ');
@@ -609,12 +642,14 @@ function playReplay() {
 
 const actions = {
   replay:openReplay,
+  'replay-jump':index => moveReplay(Number(index)),
   'replay-step':by => moveReplay(replayView.index+Number(by)),
   'replay-play':playReplay,
   'replay-back':() => render(replayView.from),
   nav:key => render(key),
   mode:key => { quick.mode = key; render(); },
   'quick-start':() => begin({...quick,cork:quick.mode !== 'count'}),
+  'pressure-start':id => { const config=pressureConfig(id); if (config) begin(config,'pressure'); },
   'daily-start':() => begin(dailyConfig(dailyFor()),'daily'),
   drill:key => begin({mode:'practice',drill:key}),
   'event-start':key => { if (canStart() && startEvent(profile,Number(key))) { persist(); begin(eventConfig(profile),'career'); } },
@@ -625,7 +660,7 @@ const actions = {
   resume:() => {
     const snapshot = profile.active;
     if (!snapshot) return;
-    const from = snapshot.config.daily ? 'daily' : snapshot.config.career ? 'career' : 'quick';
+    const from = snapshot.config.pressure ? 'pressure' : snapshot.config.daily ? 'daily' : snapshot.config.career ? 'career' : 'quick';
     begin(snapshot.config,from,snapshot);
   },
   discard:() => {

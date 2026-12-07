@@ -1,6 +1,7 @@
 import {DARTS, PARTS} from './equipment.js';
 import {cleanSnapshot,validId,resumeSnapshot} from './session.js';
 import {dailyFor} from './daily.js';
+import {PRESSURE} from './challenges.js';
 
 const KEY = 'darts-ascension';
 const BACKUP = KEY + '-backup';
@@ -8,7 +9,7 @@ export const VERSION = 2;
 let loadedPrimary;
 export function fresh() {
   return {version:VERSION,name:'PLAYER 01',gold:150,xp:0,rating:900,owned:['brass'],equipped:'brass',ownedParts:[],
-    parts:{},trophies:[],event:null,records:[],ledger:[],active:null,replays:[],bestReplay:null,dailyBest:{},
+    parts:{},trophies:[],event:null,records:[],ledger:[],active:null,replays:[],bestReplay:null,dailyBest:{},pressureBest:{},
     stats:{wins:0,losses:0,draws:0,darts:0,bulls:0,triples:0,cricketDarts:0,marks:0,scoreDarts:0,points:0,high:0,awards:{}},
     settings:{music:30,fx:70,voice:65,reduced:false,skip:false,skipFlight:false}};
 }
@@ -64,7 +65,7 @@ export function parseSave(raw) {
     if (matchesEvent && resumeSnapshot(active)) data.active = active;
   }
   const idsSeen = new Set();
-  data.replays = list(value.replays).slice(0,43).map(cleanSnapshot).filter(replay => {
+  data.replays = list(value.replays).slice(0,45).map(cleanSnapshot).filter(replay => {
     if (!replay || idsSeen.has(replay.id)) return false;
     idsSeen.add(replay.id);
     return true;
@@ -77,6 +78,12 @@ export function parseSave(raw) {
     if (entry && validId(entry.id) && Number.isInteger(entry.darts) && entry.darts > 0 && entry.darts <= daily.limit &&
         Number.isInteger(entry.score) && entry.score >= 0 && entry.score <= (daily.kind === 'power' ? 1440 : daily.start)) {
       data.dailyBest[date] = {id:entry.id,score:entry.score,darts:entry.darts};
+    }
+  }
+  for (const id of Object.keys(PRESSURE)) {
+    const score = value.pressureBest?.[id];
+    if (score && idsSeen.has(score.id) && Number.isInteger(score.darts) && score.darts >= 1 && score.darts <= 3) {
+      data.pressureBest[id] = {id:score.id,darts:score.darts};
     }
   }
   return data;

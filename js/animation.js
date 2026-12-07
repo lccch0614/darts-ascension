@@ -6,7 +6,11 @@ const COLORS = {
   'Ton 80':['#ffb860',90,1320,'T20 / T20 / T20'], 'Three in a Bed':['#c6a1f9',55,920,'THREE MATCHING BEDS'],
   'White Horse':['#edfffc',80,1200,'3 DISTINCT CRICKET TRIPLES'], 'Game Shot':['#adf585',52,920,'LEG COMPLETE'],
   Bust:['#ffa190',22,760,'分數回復至回合起點'], Victory:['#dcff83',90,1150,'勝出'],
-  Defeat:['#b8a6ca',21,760,'落敗']
+  Defeat:['#b8a6ca',21,630,'落敗'],
+  'SIDE BULL':['#79e8da',30,680,'擲牛決先手'],
+  'DECIDING LEG':['#ffc66f',38,820,'決勝局'],
+  'MATCH POINT':['#ffac75',37,760,'決勝結鏢'],
+  'CHAMPION':['#ffe180',105,1380,'冠軍鏢']
 };
 
 export class AnimationManager {
@@ -56,26 +60,35 @@ export class AnimationManager {
       this.frame = requestAnimationFrame(paint);
     });
   }
-  fly(board, p, opponent) {
+  fly(board, p, opponent, {entry=p,close=false,brush=false}={}) {
     if (this.settings.skipFlight || !this.context) return Promise.resolve();
     const {width,height} = this.fit();
     const reduced = this.reduced;
     const color = dartColor(opponent);
     const {x,y} = this.project(board,p);
     const end = {x:Math.max(-20,Math.min(width+20,x)), y:Math.max(-20,Math.min(height+20,y))};
+    const approach = brush && !reduced ? this.project(board,entry) : end;
     const start = reduced
       ? {x:end.x+(opponent ? -22 : 22), y:end.y+54}
       : {x:width*(opponent ? .24 : .76), y:height*.87};
     const lift = reduced ? 0 : Math.min(46,Math.abs(start.y-end.y)*.14);
     const bend = reduced ? 0 : width*(opponent ? -.06 : .06);
-    const at = t => ({
-      x:start.x + (end.x-start.x)*t + bend*Math.sin(Math.PI*t),
-      y:start.y + (end.y-start.y)*t - lift*Math.sin(Math.PI*t)
-    });
+    const at = t => {
+      if (brush && !reduced && t >= .84) {
+        const blend = (t-.84)/.16;
+        return {x:approach.x+(end.x-approach.x)*blend,y:approach.y+(end.y-approach.y)*blend};
+      }
+      const travel = brush && !reduced ? t/.84 : t;
+      return {
+        x:start.x + (approach.x-start.x)*travel + bend*Math.sin(Math.PI*travel),
+        y:start.y + (approach.y-start.y)*travel - lift*Math.sin(Math.PI*travel)
+      };
+    };
 
-    const flight = this.run(reduced ? 210 : 430, fraction => {
+    const flight = this.run(reduced ? 165 : close && !this.settings.skip ? 730 : 335, fraction => {
       const ctx = this.context;
-      const t = fraction * (.88+.12*fraction);
+      const t = close && !reduced && !this.settings.skip
+        ? 1-(1-fraction)**2 : fraction * (.88+.12*fraction);
       const head = at(t);
       const direction = at(t+.012);
       const angle = Math.atan2(direction.y-head.y,direction.x-head.x);
@@ -136,14 +149,14 @@ export class AnimationManager {
     });
   }
 
-  strike(board, {landing, hit}, opponent) {
+  strike(board, {landing, hit, contact, before}, opponent) {
     if (this.settings.skipFlight) return;
     const {x,y,width,height} = this.project(board,landing);
     const cue = document.createElement('div');
     const reduced = this.reduced;
     cue.className = 'strike-cue';
     cue.dataset.motion = reduced ? 'reduced' : 'full';
-    cue.dataset.hit = hit.m ? 'hit' : hit.label === 'BOUNCE OUT' ? 'bounce' : 'miss';
+    cue.dataset.hit = contact === 'brush' ? 'brush' : hit.m ? 'hit' : hit.label === 'BOUNCE OUT' ? 'bounce' : 'miss';
     cue.setAttribute('aria-hidden','true');
     cue.style.left = Math.max(4,Math.min(width-4,x))+'px';
     cue.style.top = Math.max(18,Math.min(height-18,y))+'px';
@@ -152,7 +165,7 @@ export class AnimationManager {
       Math.max(62,Math.min(width-62,x)) - Math.max(4,Math.min(width-4,x)) + 'px');
     if (y < 42) cue.dataset.low = 'true';
     const label = document.createElement('span');
-    label.textContent = hit.label;
+    label.textContent = contact === 'brush' ? (before !== hit.label ? before+' → '+hit.label : '擦鏢 · '+hit.label) : hit.label;
     cue.append(label);
     this.cue?.remove();
     this.canvas.after(cue);
@@ -171,7 +184,7 @@ export class AnimationManager {
     }
   }
 
-  award(name,side) {
+  award(name,side,caption) {
     if (this.settings.skip || !COLORS[name]) return Promise.resolve();
     const [color,count,duration,subtitle] = COLORS[name];
     const {width,height} = this.fit();
@@ -226,7 +239,7 @@ export class AnimationManager {
       this.overlay.dataset.motion = this.reduced ? 'low' : 'full';
       this.overlay.querySelector('small').textContent = side;
       this.overlay.querySelector('strong').textContent = name;
-      this.overlay.querySelector('span').textContent = subtitle;
+      this.overlay.querySelector('span').textContent = caption ?? subtitle;
       this.overlay.classList.add('show');
       this.overlay.setAttribute('aria-hidden','false');
     }
