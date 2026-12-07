@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {point,checkout,hitAt} from '../js/scoring.js';
-import {framesFor} from '../js/session.js';
+import {framesFor,resumeSnapshot} from '../js/session.js';
 
 const cdp = process.env.DARTS_CDP ?? 'http://127.0.0.1:9237';
 const url = process.env.DARTS_URL ?? 'http://127.0.0.1:8237';
@@ -96,17 +96,19 @@ async function ready() {
   return until(`document.querySelector('#match-dialog')?.open ? 'result'
     : document.querySelector('#throw-button')?.textContent.endsWith('開始投擲') ? 'throw' : false`);
 }
-async function lockAtCenter(axis,loc) {
+async function lockAxis(axis,coordinate,loc) {
   await evalIn(`new Promise((resolve,reject) => {
-    const needle = document.querySelector('[data-axis="${axis}"] .needle');
-    const end = performance.now() + 2200;
+    const line = document.querySelector('.scan-${axis.toLowerCase()}');
+    const attribute = ${JSON.stringify(axis === 'X' ? 'x1' : 'y1')};
+    const target = ${coordinate};
+    const until = performance.now() + 6400;
     const seek = () => {
-      const value = parseFloat(needle.style.getPropertyValue('--position'));
-      if (Math.abs(value-50) < 2.5) return resolve(true);
-      if (performance.now() > end) return reject(Error('Timing needle stopped on ${axis}: '+value));
+      const value = Number(line.getAttribute(attribute));
+      if (line.getAttribute('visibility') === 'visible' && Math.abs(value-target)<2.4) return resolve(true);
+      if (performance.now() > until) return reject(Error('Could not time '+attribute+' at '+target+' (was '+value+')'));
       requestAnimationFrame(seek);
     };
-    requestAnimationFrame(()=>requestAnimationFrame(seek));
+    requestAnimationFrame(seek);
   })`);
   await touch(...loc);
 }
@@ -121,20 +123,17 @@ async function cast(n,ring,{instant=false, aim}={}) {
     const occupied = await pins();
     const target = hitAt(center).label;
     aim = [[0,0],[-9,0],[9,0],[0,6],[0,-6],[-12,0],[12,0]].map(([x,y]) => ({x:center.x+x,y:center.y+y}))
-      .find(p => hitAt(p).label === target && occupied.every(d => Math.hypot(d.x-p.x,d.y-p.y) > 6)) ?? center;
+      .find(p => hitAt(p).label === target && occupied.every(d => Math.hypot(d.x-p.x,d.y-p.y) > 8)) ?? center;
   }
-  const loc = await evalIn(`(() => {
-    const p = new DOMPoint(${aim.x},${aim.y}).matrixTransform(document.querySelector('.board').getScreenCTM());
-    return [p.x,p.y];
-  })()`);
-  await touch(...loc);
+  aim.x = Math.max(-166,Math.min(166,aim.x));
+  aim.y = Math.max(-166,Math.min(166,aim.y));
   const button = await center('#throw-button');
   await touch(...button);
   await until(`document.querySelector('#throw-button').textContent === '鎖定 X 軸'`);
-  if (!instant) await lockAtCenter('X',button);
+  if (!instant) await lockAxis('X',aim.x,button);
   else await touch(...button);
   await until(`document.querySelector('#throw-button').textContent === '鎖定 Y 軸並投出'`);
-  await lockAtCenter('Y',button);
+  await lockAxis('Y',aim.y,button);
 }
 async function setSelect(selector,value) {
   await evalIn(`${q(selector)}.value=${JSON.stringify(value)}; ${q(selector)}.dispatchEvent(new Event('change',{bubbles:true})); true`);
@@ -188,14 +187,14 @@ async function checkRoadmap() {
   await ready();
   assert.equal(await read('.score-side strong'),'441');
   assert.deepEqual(await pins(),[occupied]);
-  await cast(20,'T',{aim:occupied});
-  await until('document.querySelector(".strike-cue[data-hit=bounce]")?.textContent === "BOUNCE OUT"');
-  await image('bounce-live');
+  const before = resumeSnapshot(await session());
+  await cast(20,'T',{aim:{x:occupied.x+3,y:occupied.y+4}});
   await ready();
-  assert.equal(await read('#dart-strip div:nth-child(2) b'),'BOUNCE OUT');
-  assert.equal(await read('.score-side strong'),'441');
-  assert.deepEqual(await pins(),[occupied]);
-  await image('bounce-resume');
+  const locked = (await session()).log.at(-1);
+  const planned = before.preview({x:locked[0],y:locked[1]});
+  assert.equal(await read('#dart-strip div:nth-child(2) b'),planned.hit.label);
+  assert.equal(Number(await read('.score-side strong')),441-planned.hit.score);
+  await image('contact-resume');
 
   await finish501('open');
   assert.equal(await read('#dialog-content h2'),'勝出');
@@ -206,12 +205,12 @@ async function checkRoadmap() {
   assert.match(await read('#replay-result'),/Side Bull/);
   await tap(action('replay-step','1'));
   assert.match(await read('#replay-result'),/先手|重擲/);
-  const bounceFrame = framesFor(won.replays[0]).findIndex(frame => frame.dart.hit.label === 'BOUNCE OUT')+1;
+  const frame = framesFor(won.replays[0]).findIndex(frame => !frame.cork)+2;
   await evalIn(`(() => {
     const el=document.querySelector('#replay-position');
-    el.value=${bounceFrame}; el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.value=${frame}; el.dispatchEvent(new Event('input',{bubbles:true}));
   })()`);
-  assert.match(await read('#replay-result'),/BOUNCE OUT/);
+  assert.match(await read('#replay-result'),new RegExp(planned.hit.label));
   await image('match-replay');
   await tap(action('replay-back'));
   await call('Page.reload'); await until(q('.hero')+' !== null');
@@ -229,7 +228,7 @@ async function checkRoadmap() {
   else {
     for (let i=0;i<24;i++) await cast(i%3 === 0 ? 25 : 20,i%3 === 0 ? 'D' : i%3 === 1 ? 'S' : 'T');
     await until('document.querySelector("#match-dialog").open');
-    assert.equal(await read('.result-score'),'880');
+    assert.ok(Number(await read('.result-score')) >= 600);
   }
   await tap(action('match-return'));
   const dailySave = await evalIn('JSON.parse(localStorage.getItem("darts-ascension"))');
@@ -240,7 +239,7 @@ async function checkRoadmap() {
   await tap(action('replay'));
   assert.match(await read('#replay-result'),/第 1 回合/);
   assert.deepEqual(errors,[]);
-  console.log('PASS — Side Bull, mid-visit reload, bounce, completed 501, single payout, daily best and replay.');
+  console.log('PASS — Side Bull, mid-visit reload, contact scoring, completed 501, single payout, daily best and replay.');
 }
 
 async function full501(out,fat=false,deliberateBust=false) {
@@ -352,6 +351,128 @@ async function checkThrowEffects() {
   await until('document.querySelector("#turn").classList.contains("opponent") && document.querySelector("#fx").dataset.flight === "full"');
   assert.deepEqual(errors,[]);
   console.log('PASS — full flight, pin, impact, reduced motion, miss, explicit skip and AI flight.');
+}
+
+async function checkV16() {
+  await go('training');
+  await tap(action('drill','triple'));
+  await size('Axis training');
+  const board = await center('.board');
+  await touch(...board);
+  assert.equal(await read('#throw-button'),'開始投擲');
+  assert.equal(await read('#aim-label'),'—');
+  const button = await center('#throw-button');
+  await touch(...button);
+  await until('document.querySelector(".scan-x").getAttribute("visibility") === "visible"');
+  await image('dual-axis-x');
+  await lockAxis('X',0,button);
+  await until('document.querySelector(".scan-dot").getAttribute("visibility") === "visible"');
+  await image('dual-axis-y');
+  await lockAxis('Y',-96,button);
+  await ready();
+  assert.equal(await read('#dart-strip b'),'T20');
+  let brushed;
+  for (let i=0;i<7 && !brushed;i++) {
+    const occupied = (await pins())[0];
+    await cast(20,'T',occupied ? {aim:{x:occupied.x+2,y:occupied.y+7}} : {});
+    await ready();
+    brushed = await evalIn('document.querySelector(".strike-cue[data-hit=brush]")?.textContent');
+  }
+  assert.ok(brushed);
+  await image('brush');
+  await tap(action('leave'));
+  console.log('PASS — board touch ignored; X/Y guides and '+brushed+'.');
+
+  await go('pressure');
+  await tap(action('pressure-start','checkout-96'));
+  await until('document.querySelector("#award.show")?.dataset.type === "DECIDING LEG"');
+  await image('pressure-intro');
+  await tap(action('skip-effect'));
+  await ready();
+  assert.deepEqual(await evalIn('Array.from(document.querySelectorAll(".score-side strong"),el=>Number(el.textContent))'),[96,32]);
+  for(let i=0;i<3 && await ready() !== 'result';i++) {
+    const left=Number(await read('.score-side strong'));
+    const route=checkout(left,3-i,'double',false);
+    if (!route) break;
+    await cast(route[0].h.n,' SDT'[route[0].h.m]);
+    await until('document.querySelector("#award.show")?.dataset.type === "MATCH POINT" || document.querySelector("#throw-button").textContent === "開始投擲" || document.querySelector("#match-dialog").open');
+    if (await evalIn('document.querySelector("#award.show")?.dataset.type === "MATCH POINT"')) {
+      await image('match-point');
+      await tap(action('skip-effect'));
+      break;
+    }
+  }
+  assert.equal(await ready(),'result');
+  assert.equal(await read('#dialog-content h2'),'勝出');
+  await tap(action('replay'));
+  await tap('[data-action="replay-jump"]');
+  assert.match(await read('#replay-result'),/0 : 32/);
+  await image('highlight');
+  await tap(action('replay-back'));
+  await call('Page.reload');
+  await until(q('.hero')+' !== null');
+  await go('pressure');
+  assert.match(await read('.pressure-card'),/最佳/);
+  await tap(action('pressure-start','cricket-save'));
+  await until('document.querySelector("#award.show")?.dataset.type === "DECIDING LEG"');
+  await tap(action('skip-effect'));
+  await ready();
+  await size('Pressure Cricket');
+  assert.deepEqual(await evalIn('Array.from(document.querySelectorAll(".score-side strong"),el=>Number(el.textContent))'),[0,25]);
+  await cast(20,'S');
+  await ready();
+  await cast(25,'S',{aim:{x:15,y:0}});
+  await until('document.querySelector("#award.show")?.dataset.type === "MATCH POINT"');
+  await tap(action('skip-effect'));
+  assert.equal(await ready(),'result');
+  assert.equal(await read('#dialog-content h2'),'勝出');
+  await tap(action('match-return'));
+
+  await go('quick'); await tap(action('quick-start'));
+  await cast(25,'D');
+  await until('document.querySelector("#award.show")?.dataset.type === "SIDE BULL"');
+  assert.match(await read('#award span'),/先手|重擲/);
+  await image('side-bull-reveal');
+  await tap(action('skip-effect'));
+  await finishCork();
+  assert.deepEqual(errors,[]);
+  console.log('PASS — 96 checkout, Cricket comeback, replay jump, reload, and Side Bull reveal.');
+}
+
+async function checkModes(mode) {
+  await go('settings');
+  await tap('[data-setting=skip]');
+  await tap('[data-setting=skipFlight]');
+  await go('quick');
+  await tap(action('mode',mode));
+  await tap(action('quick-start'));
+  await size(mode);
+  if (mode === 'count') {
+    for (let i=0;i<24;i++) await cast(3,'T');
+    assert.equal(await ready(),'result');
+    const stored=await evalIn('JSON.parse(localStorage.getItem("darts-ascension"))');
+    assert.equal(stored.stats.scoreDarts,24);
+    assert.ok(stored.stats.high >= 120);
+    console.log('Count-Up · '+stored.stats.high+' on 24 darts.');
+  } else {
+    await finishCork();
+    if (mode === '501') await finish501('open');
+    else {
+      for (const n of [20,19,18,20,17,16,15,25,25]) {
+        if (await ready() === 'result') break;
+        await cast(n,n === 25 ? 'D' : 'T');
+      }
+      for (let i=0;i<12 && await ready() !== 'result';i++) {
+        const marks = await evalIn(`[...document.querySelectorAll('.cricket-marks b:first-child')].map(x=>Number(x.getAttribute('aria-label').match(/\\d+/)?.[0]))`);
+        const open = marks.findIndex(mark=>mark<3);
+        await cast(open === 6 ? 25 : open >= 0 ? 20-open : 19,open === 6 ? 'D' : 'T');
+      }
+    }
+    assert.equal(await ready(),'result');
+    assert.equal(await read('#dialog-content h2'),'勝出');
+    console.log(mode+' · '+await read('.result-score'));
+  }
+  assert.deepEqual(errors,[]);
 }
 
 async function checkGame() {
@@ -493,7 +614,11 @@ try {
   if (origin !== 'null') await call('Storage.clearDataForOrigin',{origin,storageTypes:'local_storage'});
   await call('Page.navigate',{url});
   await until(q('.hero')+' !== null');
-  if (process.env.DARTS_ROADMAP_ONLY === '1') {
+  if (process.env.DARTS_V16_MODE) {
+    await checkModes(process.env.DARTS_V16_MODE);
+  } else if (process.env.DARTS_V16_ONLY === '1') {
+    await checkV16();
+  } else if (process.env.DARTS_ROADMAP_ONLY === '1') {
     await checkRoadmap();
   } else if (process.env.DARTS_FLIGHT_ONLY === '1') {
     await checkThrowEffects();

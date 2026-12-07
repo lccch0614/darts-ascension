@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ORDER, TARGETS, point, hitAt, checkout, roundAwards} from '../js/scoring.js';
 import {Game,gameStats} from '../js/game.js';
-import {landing} from '../js/throw.js';
+import {scanPoint,SCAN_LIMIT} from '../js/throw.js';
 import {DARTS,gearFor,buy} from '../js/equipment.js';
 import {fresh,parseSave,load,save} from '../js/save.js';
 import {startEvent,eventConfig,settle} from '../js/career.js';
@@ -105,13 +105,16 @@ test('Award categories, overlap precedence and Cricket eligibility',() => {
   assert.deepEqual(awards([[20,'D'],[19,'D'],[18,'D']]),['Low Ton']);
   assert.deepEqual(awards([[18,'D'],[18,'D'],[18,'D']]),['Three in a Bed']);
 });
-test('basic equipment gives an exact central throw and gear reduces but cannot erase mistiming',() => {
-  const target = point(20,'T');
-  assert.deepEqual(landing(target,0,0,gearFor(fresh())),target);
+test('lock-only axes can reach center, the board edges and the miss margin',() => {
+  const gear = gearFor(fresh());
+  assert.equal(scanPoint(0,'X',gear.speed),-SCAN_LIMIT);
+  assert.equal(scanPoint(860,'X',gear.speed),0);
+  assert.equal(scanPoint(1570,'Y',gear.speed),SCAN_LIMIT);
+  assert.equal(scanPoint(3440,'X',gear.speed),-SCAN_LIMIT);
   const advanced = gearFor({...fresh(),equipped:DARTS[4].id});
-  assert.ok(landing(target,1,1,advanced).x < landing(target,1,1,gearFor(fresh())).x);
-  assert.ok(landing(target,1,1,advanced).x > 30);
+  assert.ok(scanPoint(860,'X',advanced.speed) < 0);
 });
+
 test('career settles gold, unlocks stages, awards trophies and exclusive equipment',() => {
   const profile = fresh();
   assert.equal(startEvent(profile,2),false);

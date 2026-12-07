@@ -16,10 +16,16 @@ const state = (config,profile=fresh()) => {
   return {match,profile};
 };
 
+test('legacy physics keeps recorded bounce scores when playing an old match',() => {
+  const game = new Game({mode:'count',rules:1});
+  throwAt(game,target);
+  assert.equal(throwAt(game,{x:BOUNCE_RADIUS-.1,y:-95}).dart.hit.label,'BOUNCE OUT');
+});
+
 test('a bounce occupies a throw without scoring or obstructing any subsequent dart',() => {
   const game = new Game({mode:'cricket'});
   assert.equal(throwAt(game,target).dart.hit.m,3);
-  const collision = {x:BOUNCE_RADIUS-.1,y:-95};
+  const collision = {x:.2,y:-95};
   assert.equal(throwAt(game,collision).dart.hit.label,'BOUNCE OUT');
   assert.equal(game.active.marksHit,3);
   assert.equal(game.active.score,0);
