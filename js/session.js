@@ -1,7 +1,9 @@
 import {walkMatch, gameStats, PHYSICS_VERSION} from './game.js';
 import {dailyFor, dailyConfig, isDailyBetter} from './daily.js';
 import {DARTS, PARTS} from './equipment.js';
-import {EVENTS, settle} from './career.js';
+import {eventFor, formatFor, settle} from './career.js';
+import {difficultyKey} from './throw.js';
+import {OPPONENTS} from './ai.js';
 import {pressureConfig} from './challenges.js';
 
 export const validId = id => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id);
@@ -18,11 +20,12 @@ export function cleanGear(data) {
 }
 
 export function cleanSnapshot(raw) {
-  if (!raw || ![1,PHYSICS_VERSION].includes(raw.rules) || !validId(raw.id) || !Array.isArray(raw.log) || raw.log.length > 1024) return null;
+  if (!raw || ![1,2,PHYSICS_VERSION].includes(raw.rules) || !validId(raw.id) || !Array.isArray(raw.log) || raw.log.length > 1024) return null;
   const source = raw.config;
   if (!source || !['501','cricket','count'].includes(source.mode)) return null;
   const config = {
-    mode:source.mode,rules:raw.rules,level:Number.isInteger(source.level) && source.level >= 0 && source.level < 6 ? source.level : 0,
+    mode:source.mode,rules:raw.rules,level:Number.isInteger(source.level) && source.level >= 0 && source.level < OPPONENTS.length ? source.level : 0,
+    difficulty:raw.rules < PHYSICS_VERSION && !source.difficulty ? undefined : difficultyKey(source.difficulty),
     out:['double','master','open'].includes(source.out) ? source.out : 'open',
     fat:source.fat === true,first:source.first === 1 ? 1 : 0,cork:source.cork === true
   };
@@ -35,11 +38,12 @@ export function cleanSnapshot(raw) {
     if (!daily || dailyConfig(daily).mode !== config.mode) return null;
     Object.assign(config,dailyConfig(daily),{first:0,cork:false,fat:false});
   } else if (source.career) {
-    const event = Number.isInteger(source.index) ? EVENTS[source.index] : null;
-    if (!event || ![0,1].includes(source.stage) || !Number.isSafeInteger(source.leg) ||
+    const event = Number.isInteger(source.index) ? eventFor(source.index,source.season) : null;
+    const format = event ? formatFor(event,source.stage) : [];
+    if (!event || !Number.isInteger(source.stage) || source.stage < 0 || source.stage >= event.opponents.length || !Number.isSafeInteger(source.leg) ||
         source.leg < 0 || event.opponents[source.stage] !== config.level ||
-        event.format[source.leg % event.format.length] !== config.mode || config.out !== event.out) return null;
-    Object.assign(config,{career:true,index:source.index,stage:source.stage,leg:source.leg,venue:event.venue,
+        format[source.leg % format.length] !== config.mode || config.out !== event.out) return null;
+    Object.assign(config,{career:true,index:source.index,stage:source.stage,leg:source.leg,venue:event.venue,season:source.season ? {year:source.season.year,seed:source.season.seed} : null,
       wins:[0,1].map(n => Number.isInteger(source.wins?.[n]) && source.wins[n] >= 0 && source.wins[n] <= 3 ? source.wins[n] : 0)});
   }
   const safe = value => Number.isFinite(value) && Math.abs(value) < 2048;

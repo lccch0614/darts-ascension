@@ -325,3 +325,17 @@ dialog p { color: var(--muted); font-size: .87rem; }
 .highlight-strip { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
 .highlight-strip .btn { min-height: 36px; }
 .pressure-card { border-color: #915d39; }
+
+.sweep-clock { width:100%; height:3px; accent-color:#ffd47b; display:block; margin:3px 0 0; }
+.sweep-clock[hidden] { display:none; }
+.turn-line[data-threat="true"] { border-color:#d0925b; background:#7f471d38; }
+.turn-line[data-threat="true"] #turn { color:#ffca8a; }
+.arena[data-focus]::after { content:""; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 64px 12px #0b0b08cc; }
+.contact-dot { fill:none; stroke:#ffdf9a; stroke-width:1.75; }
+.season-line { display:grid; margin:12px 0; padding:0; list-style:none; gap:5px; }
+.season-line li { display:grid; grid-template-columns:1fr auto; border-left:2px solid #85836a; background:#14221a; padding:7px 9px; font-size:.8rem; }
+.season-line li[aria-current] { border-color:#f4dc8a; }
+.season-line small { grid-column:1/-1; color:#f4dc8a; }
+.lab-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:7px 0; }
+.lab-stats .stat { padding-inline:6px; }
+.lab-card .btn { margin-top:4px; }

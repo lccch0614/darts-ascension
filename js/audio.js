@@ -65,6 +65,7 @@ export class AudioManager {
     };
     if (name === 'throw') { this.burst(1700,.17,.13); return; }
     if (name === 'brush') { this.burst(3000,.075,.11); this.tone(606,.095,.09,0,'triangle',430); return; }
+    if (name === 'focus') { this.tone(104,.36,.12,0,'sine',52); return; }
     if (name === 'crowd') { this.burst(1200,.59,.18); this.burst(480,.43,.14); return; }
     if (name === 'bounce') { this.burst(2050,.11,.22); this.tone(370,.14,.16,0,'triangle',142); return; }
     if (name === 'miss') { this.burst(460,.10,.12); return; }

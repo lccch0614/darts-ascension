@@ -13,7 +13,7 @@ test('most adjacent shots are unchanged or brush, while exact impact can bounce'
   const pin = {x:0,y:-96};
   let brushes = 0, bounces = 0;
   for (let x=-7;x<=7;x++) for(let y=-7;y<=7;y++) {
-    const game = new Game({mode:'count'});
+    const game = new Game({mode:'count',rules:2});
     cast(game,pin);
     const entry = {x,y:pin.y+y};
     const preview = game.preview(entry);
@@ -30,13 +30,13 @@ test('most adjacent shots are unchanged or brush, while exact impact can bounce'
 });
 
 test('a brush can leave a dart in the original bed or cross into another scoring ring',() => {
-  const same = new Game({mode:'count'});
+  const same = new Game({mode:'count',rules:2});
   cast(same,{x:0,y:-96});
   const contact = cast(same,{x:2.8,y:-96}).dart;
   assert.equal(contact.contact,'brush');
   assert.equal(contact.hit.label,'T20');
   assert.notDeepEqual(contact.entry,contact.landing);
-  const shifted = new Game({mode:'count'});
+  const shifted = new Game({mode:'count',rules:2});
   cast(shifted,{x:0,y:-89});
   const change = cast(shifted,{x:0,y:-87.4}).dart;
   assert.equal(change.hit.label,'S20');
@@ -46,7 +46,7 @@ test('a brush can leave a dart in the original bed or cross into another scoring
 
 test('the third dart can contact either planted dart, and the next visit starts clear',() => {
   for (const x of [-9,9]) {
-    const game = new Game({mode:'count'});
+    const game = new Game({mode:'count',rules:2});
     cast(game,{x:-9,y:-95});
     cast(game,{x:9,y:-95});
     const entry = {x:x+2.5,y:-95};

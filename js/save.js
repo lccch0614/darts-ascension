@@ -2,6 +2,8 @@ import {DARTS, PARTS} from './equipment.js';
 import {cleanSnapshot,validId,resumeSnapshot} from './session.js';
 import {dailyFor} from './daily.js';
 import {PRESSURE} from './challenges.js';
+import {DEFENSE,eventFor,formatFor} from './career.js';
+import {difficultyKey} from './throw.js';
 
 const KEY = 'darts-ascension';
 const BACKUP = KEY + '-backup';
@@ -9,9 +11,9 @@ export const VERSION = 2;
 let loadedPrimary;
 export function fresh() {
   return {version:VERSION,name:'PLAYER 01',gold:150,xp:0,rating:900,owned:['brass'],equipped:'brass',ownedParts:[],
-    parts:{},trophies:[],event:null,records:[],ledger:[],active:null,replays:[],bestReplay:null,dailyBest:{},pressureBest:{},
+    parts:{},trophies:[],event:null,records:[],ledger:[],active:null,replays:[],bestReplay:null,dailyBest:{},pressureBest:{},season:{year:1,seed:4,titles:[]},lab:{},
     stats:{wins:0,losses:0,draws:0,darts:0,bulls:0,triples:0,cricketDarts:0,marks:0,scoreDarts:0,points:0,high:0,awards:{}},
-    settings:{music:30,fx:70,voice:65,reduced:false,skip:false,skipFlight:false}};
+    settings:{difficulty:'competitive',music:30,fx:70,voice:65,reduced:false,skip:false,skipFlight:false}};
 }
 
 const text = (value,max) => typeof value === 'string' ? value.trim().slice(0,max) : '';
@@ -36,19 +38,37 @@ export function parseSave(raw) {
   }
   data.trophies = ids(value.trophies,[0,1,2,3,4]).sort();
   data.trophies = data.trophies.filter((index,position) => index === position);
-  const event = value.event;
-  if (event && Number.isInteger(event.index) && event.index >= 0 && event.index <= Math.min(data.trophies.length,4)) {
-    const stages = [1,1,2,2,2][event.index];
-    const needed = [1,2,2,3,3][event.index];
-    if (Number.isInteger(event.stage) && event.stage >= 0 && event.stage < stages &&
-        Number.isSafeInteger(event.leg) && event.leg >= 0 && Array.isArray(event.wins) &&
-        event.wins.length === 2 && event.wins.every(w => Number.isInteger(w) && w >= 0 && w < needed)) {
-      data.event = {index:event.index,stage:event.stage,leg:event.leg,wins:event.wins};
-      if ([0,1].includes(event.lastFirst)) data.event.lastFirst = event.lastFirst;
+  const season = value.season;
+  if (Number.isSafeInteger(season?.year) && season.year >= 1 && season.year < 100000) data.season.year = season.year;
+  if ([1,2,3,4].includes(season?.seed)) data.season.seed = season.seed;
+  data.season.titles = list(season?.titles).slice(0,20).filter(row =>
+    Number.isSafeInteger(row?.year) && row.year >= 1 && row.year < data.season.year &&
+    [1,2,3,4].includes(row.seed) && Number.isSafeInteger(row.losses) && row.losses >= 0)
+    .map(({year,seed,losses,difficulty})=>({year,seed,losses,difficulty:difficultyKey(difficulty)}));
+  const state = value.event;
+  const event = Number.isInteger(state?.index) && state.index >= 0 && state.index <= data.trophies.length ?
+    eventFor(state.index,state.season) : null;
+  if (event && Number.isInteger(state.stage) && state.stage >= 0 && state.stage < event.opponents.length) {
+    const needed = Math.ceil(formatFor(event,state.stage).length/2);
+    const seasonOk = state.index !== DEFENSE || (state.season.year === data.season.year && state.season.seed === data.season.seed);
+    if (seasonOk && Number.isSafeInteger(state.leg) && state.leg >= 0 && Array.isArray(state.wins) &&
+        state.wins.length === 2 && state.wins.every(w => Number.isInteger(w) && w >= 0 && w < needed)) {
+      data.event = {index:state.index,stage:state.stage,leg:state.leg,wins:state.wins,
+        difficulty:difficultyKey(state.difficulty,'arcade')};
+      if ([0,1].includes(state.lastFirst)) data.event.lastFirst = state.lastFirst;
+      if (state.index === DEFENSE) {
+        data.event.season = {year:state.season.year,seed:state.season.seed,losses:Math.floor(number(state.season.losses,0))};
+        if (state.retry === true) data.event.retry = true;
+      }
     }
+  }
+  for (const id of ['legacy','arcade','competitive','champion']) {
+    const lab = value.lab?.[id];
+    if (Array.isArray(lab) && lab.length === 3 && lab.every(hit => Number.isInteger(hit) && hit >= 0 && hit <= 20)) data.lab[id] = lab;
   }
   for (const key of Object.keys(data.stats).filter(key => key !== 'awards')) data.stats[key] = number(value.stats?.[key],0);
   for (const key of awardNames) data.stats.awards[key] = number(value.stats?.awards?.[key],0);
+  data.settings.difficulty = difficultyKey(value.settings?.difficulty);
   for (const key of ['music','fx','voice']) data.settings[key] = number(value.settings?.[key],data.settings[key],100);
   for (const key of ['reduced','skip','skipFlight']) data.settings[key] = value.settings?.[key] === true;
   data.records = list(value.records).slice(0,120).filter(r => r && ['501','cricket','count'].includes(r.mode))
@@ -61,7 +81,7 @@ export function parseSave(raw) {
   if (active) {
     const config = active.config;
     const event = data.event;
-    const matchesEvent = !config.career || (event && event.index === config.index && event.stage === config.stage && event.leg === config.leg);
+    const matchesEvent = !config.career || (event && event.index === config.index && event.stage === config.stage && event.leg === config.leg && (event.season?.year ?? null) === (config.season?.year ?? null));
     if (matchesEvent && resumeSnapshot(active)) data.active = active;
   }
   const idsSeen = new Set();
