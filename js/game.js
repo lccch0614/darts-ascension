@@ -1,10 +1,10 @@
 import { checkout, hitAt, canFinish, cricketHit, roundAwards, TARGETS, R, sum } from './scoring.js';
-import {resolveContact} from './contact.js';
+import {resolveContact, resolvePlanted} from './contact.js';
 import {pressureStarter} from './challenges.js';
 
 export const MODES = { '501':'501', cricket:'Standard Cricket', count:'Count-Up', practice:'Practice' };
 export const BOUNCE_RADIUS = 4.3;
-export const PHYSICS_VERSION = 2;
+export const PHYSICS_VERSION = 3;
 const CORK_TOLERANCE = .2;
 const BOUNCE = {n:0,m:0,score:0,label:'BOUNCE OUT'};
 
@@ -45,6 +45,24 @@ export class Game {
     return this.mode === '501' ? checkout(this.active.score,3-this.darts.length,this.config.out,this.fat) : null;
   }
 
+  canClinch(side, hit) {
+    if (this.deciding || this.single || !hit?.m) return false;
+    const player = this.players[side];
+    if (this.mode === '501') return hit.score === player.score && canFinish(hit,this.config.out);
+    if (this.mode !== 'cricket') return false;
+    const candidate = {score:player.score,marks:{...player.marks}};
+    const opponent = this.players[1-side];
+    cricketHit(candidate,opponent,hit);
+    return TARGETS.every(n=>candidate.marks[n] === 3) && candidate.score >= opponent.score;
+  }
+
+  onMatchPoint(side) {
+    if (this.deciding || this.single || this.result) return false;
+    if (this.mode === '501') return Boolean(checkout(this.players[side].score,1,this.config.out,this.fat));
+    if (this.mode !== 'cricket') return false;
+    return TARGETS.some(n=>this.canClinch(side,{n,m:n === 25 ? 2 : 3,score:n*(n === 25 ? 2 : 3)}));
+  }
+
   throwCork(landing, aim) {
     const side = this.turn;
     const hit = hitAt(landing);
@@ -78,7 +96,7 @@ export class Game {
       const bounce = raw.m && obstructed(entry,this.darts);
       return {landing:entry,hit:bounce ? BOUNCE : raw,entry,contact:bounce ? 'bounce' : null};
     }
-    const shot = resolveContact(entry,this.darts,this.turn);
+    const shot = this.rules === 2 ? resolveContact(entry,this.darts,this.turn) : resolvePlanted(entry,this.darts,this.turn);
     return {...shot,entry,hit:shot.contact === 'bounce' ? BOUNCE : hitAt(shot.landing,this.fat)};
   }
 

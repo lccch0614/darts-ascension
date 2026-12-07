@@ -60,11 +60,12 @@ export function aimMarker(board, aim) {
 }
 export function dartMarkers(board, darts, opponent, animate = false) {
   const art = dartArtSVG(dartColor(opponent));
-  const angle = opponent ? -63 : -119;
-  board.querySelector('.darts-marker').innerHTML = darts.map(({landing:p,hit},i) => {
+  board.querySelector('.darts-marker').innerHTML = darts.map(({landing:p,hit,pose},i) => {
     if (!hit.m) return '';
+    const angle = pose ? pose.angle*180/Math.PI-180 : opponent ? -63 : -119;
+    const size = pose ? pose.length/84 : .29;
     const moving = animate && i === darts.length-1 ? 'dart-settle' : '';
-    return `<g class="dart-pin" transform="translate(${p.x} ${p.y}) rotate(${angle}) scale(.29)">
+    return `<g class="dart-pin" transform="translate(${p.x} ${p.y}) rotate(${angle}) scale(${size})">
       <g class="${moving}">${art}</g></g>`;
   }).join('');
 }
@@ -80,6 +81,6 @@ export function feedbackMarkers(board, darts) {
   const origin = last?.entry ?? last?.aim;
   board.querySelector('.feedback-marker').innerHTML = recent.map(({landing:p,hit},i) =>
     `<circle class="land-dot ${i === recent.length-1 ? 'recent' : ''} ${hit.m ? '' : 'off'}" cx="${p.x}" cy="${p.y}" r="${i === recent.length-1 ? 5 : 3}"/>`
-  ).join('') + (last ? `<path class="land-vector" d="M${origin.x},${origin.y} L${last.landing.x},${last.landing.y}"/>
+  ).join('') + (last?.contacts ?? []).map(({at})=>`<circle class="contact-dot" cx="${at.x}" cy="${at.y}" r="3"/>`).join('') + (last ? `<path class="land-vector" d="M${origin.x},${origin.y} L${last.landing.x},${last.landing.y}"/>
     <circle class="land-origin" cx="${origin.x}" cy="${origin.y}" r="5"/>` : '');
 }
