@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-HK">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,10 +12,12 @@
     #throw-control { position:fixed; padding:0; border:0; background:transparent; touch-action:none; }
     #throw-control:focus-visible { outline:2px solid #fff; outline-offset:3px; }
     #loading { position:fixed; inset:0; display:grid; place-content:center; padding:24px; text-align:center; background:#0d141b; }
-    #loading[hidden] { display:none; }
+    [hidden] { display:none !important; }
     h1 { margin:.3rem 0; font-size:1.4rem; }
     #status { margin:.25rem 0 1rem; color:#b6c6cc; }
     progress { width:min(70vw,18rem); accent-color:#ecb670; }
+    #recovery { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:1rem 0 0; }
+    #recovery a { color:#ecb670; }
   </style>
 </head>
 <body>
@@ -24,9 +26,14 @@
     <button id="throw-control" type="button" aria-label="Lock X" hidden></button>
     <div id="loading" role="status">
       <h1>Darts Ascension</h1>
-      <p id="status">Loading the throwing lane…</p>
-      <progress id="progress" aria-label="Loading progress" value="0" max="1"></progress>
+      <p id="status">正在準備 Unity 飛鏢場…</p>
+      <progress id="progress" aria-label="遊戲下載進度" value="0" max="1"></progress>
+      <div id="recovery" hidden>
+        <a id="retry" href="?retry=1">重新載入 Unity 版</a>
+        <a href="../3d.html">開啟原有 3D 2.0</a>
+      </div>
     </div>
+    <noscript>請啟用 JavaScript，再開啟遊戲。</noscript>
   </main>
   <script>
     const canvas = document.getElementById('unity-canvas');
@@ -34,27 +41,124 @@
     const progress = document.getElementById('progress');
     const status = document.getElementById('status');
     const control = document.getElementById('throw-control');
-    const build = 'Build/';
-    const loader = document.createElement('script');
-    function fail(error) {
-      status.textContent = 'Could not start the game. Reload the page to try again.';
-      progress.hidden = true;
-      console.error(error);
+    const recovery = document.getElementById('recovery');
+    const retry = document.getElementById('retry');
+    const controller = new AbortController();
+    const assetVersion = '0.1.1';
+    const assets = [
+      ['dataUrl', "Web.data.unityweb", 'application/octet-stream'],
+      ['frameworkUrl', "Web.framework.js.unityweb", 'application/javascript'],
+      ['codeUrl', "Web.wasm.unityweb", 'application/wasm']
+    ];
+    const payload = assets.map(() => ({ loaded: 0, total: 0 }));
+    const objectUrls = [];
+    let state = 'loading';
+    let lastActivity = Date.now();
+    let reportedProgress = 0;
+
+    retry.addEventListener('click', () => {
+      retry.href = '?retry=' + Date.now();
+    });
+
+    function buildUrl(filename) {
+      return 'Build/' + filename + '?v=' + assetVersion;
     }
-    loader.src = build + "Web.loader.js";
-    loader.onerror = fail;
-    loader.onload = () => {
+
+    function fail(message, error) {
+      if (state !== 'loading') return;
+      state = 'failed';
+      controller.abort();
+      clearInterval(watchdog);
+      status.textContent = message;
+      progress.hidden = true;
+      recovery.hidden = false;
+      if (error) console.error(error);
+    }
+
+    const startedAt = Date.now();
+    const watchdog = setInterval(() => {
+      const now = Date.now();
+      if (now - lastActivity >= 35000 || now - startedAt >= 120000) {
+        fail('Unity 載入逾時。你可以重試，或者用 Chrome／Safari 開呢條網址。');
+      } else if (now - lastActivity >= 12000) {
+        status.textContent = '載入比平時耐。你可以繼續等，或者重新載入。';
+        recovery.hidden = false;
+      }
+    }, 1000);
+
+    function loadScript(url) {
+      return new Promise((resolve, reject) => {
+        const loader = document.createElement('script');
+        loader.src = url;
+        loader.onload = resolve;
+        loader.onerror = () => reject(new Error('Unity loader could not be downloaded'));
+        document.body.appendChild(loader);
+      });
+    }
+
+    async function downloadAsset(filename, type, index) {
+      const url = buildUrl(filename);
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok || !response.body) throw new Error(filename + ' HTTP ' + response.status);
+      payload[index].total = Number(response.headers.get('Content-Length')) || 0;
+      const measured = response.body.pipeThrough(new TransformStream({
+        transform(chunk, stream) {
+          lastActivity = Date.now();
+          payload[index].loaded += chunk.byteLength;
+          const loaded = payload.reduce((total, item) => total + item.loaded, 0);
+          const total = payload.reduce((sum, item) => sum + item.total, 0);
+          progress.value = total && payload.every(item => item.total > 0) ? Math.min(.89, .89 * loaded / total) : 0;
+          status.textContent = '下載遊戲檔案 · 已載入 ' + (loaded / 1000000).toFixed(1) + ' MB';
+          stream.enqueue(chunk);
+        }
+      }));
+      const contentEncoding = response.headers.get('Content-Encoding') || '';
+      const bytes = /\bgzip\b/i.test(contentEncoding) || !filename.endsWith('.unityweb')
+        ? measured : measured.pipeThrough(new DecompressionStream('gzip'));
+      const blob = await new Response(bytes, { headers: { 'Content-Type': type } }).blob();
+      const objectUrl = URL.createObjectURL(blob);
+      objectUrls.push(objectUrl);
+      return objectUrl;
+    }
+
+    async function start() {
       const config = {
-        dataUrl: build + "Web.data.unityweb",
-        frameworkUrl: build + "Web.framework.js.unityweb",
-        codeUrl: build + "Web.wasm.unityweb",
         streamingAssetsUrl: 'StreamingAssets',
         companyName: 'Darts Ascension',
         productName: 'Throwing Prototype',
-        productVersion: '0.1.0',
-        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
+        productVersion: assetVersion,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+        cacheControl: () => 'no-store',
+        // This practice lane has no saved state, so startup can skip the IndexedDB mount.
+        unityFileSystemInit: () => {},
+        showBanner(message, type) {
+          if (type === 'error') fail('Unity 啟動失敗。請重試，或者用 Chrome／Safari 開呢條網址。', message);
+          else console.warn(message);
+        }
       };
-      createUnityInstance(canvas, config, value => { progress.value = value; }).then(instance => {
+      try {
+        await loadScript(buildUrl("Web.loader.js"));
+        if (state !== 'loading') return;
+        lastActivity = Date.now();
+        const nativeGzip = typeof DecompressionStream === 'function' && typeof TransformStream === 'function';
+        await Promise.all(assets.map(async ([key, filename, type], index) => {
+          config[key] = nativeGzip ? await downloadAsset(filename, type, index) : buildUrl(filename);
+        }));
+        if (state !== 'loading') return;
+        if (nativeGzip) status.textContent = '檔案已下載，正在啟動 Unity…';
+        lastActivity = Date.now();
+        const instance = await createUnityInstance(canvas, config, value => {
+          if (state !== 'loading' || value <= reportedProgress) return;
+          reportedProgress = value;
+          lastActivity = Date.now();
+          progress.value = nativeGzip ? .9 + value * .1 : value;
+        });
+        if (state !== 'loading') {
+          await instance.Quit();
+          return;
+        }
+        state = 'ready';
+        clearInterval(watchdog);
         const activate = () => instance.SendMessage('Darts Ascension Prototype', 'Activate');
         control.addEventListener('pointerdown', event => {
           if (!event.isPrimary || event.button !== 0) return;
@@ -73,9 +177,13 @@
         control.hidden = false;
         loading.hidden = true;
         canvas.focus({ preventScroll: true });
-      }).catch(fail);
-    };
-    document.body.appendChild(loader);
+      } catch (error) {
+        fail('遊戲檔案未能載入。請重試，或者用 Chrome／Safari 開呢條網址。', error);
+      } finally {
+        objectUrls.forEach(url => URL.revokeObjectURL(url));
+      }
+    }
+    start();
   </script>
 </body>
 </html>
