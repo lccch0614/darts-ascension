@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-HK"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>Darts Ascension · 海港鏢會</title>
+<style>body{background:#0b1c1e;color:#eee;font:16px system-ui;margin:0}main{text-align:center;margin:34vh auto}progress{accent-color:#9befc7;width:min(300px,75vw)}a{color:#9befc7}[hidden]{display:none!important}</style>
+<div id="world"></div><div id="arena" hidden><div id="board"></div></div>
+<main><b>DARTS　/　ASCENSION</b><p id="msg">準備海港鏢會…</p><progress></progress><p><a href="">重新載入</a>　<a href="../3d.html">返回 3D 2.0</a></p></main>
+<script type="module">
+const label=document.querySelector('#msg'),bar=document.querySelector('progress')
+let last=Date.now(),bytes=0
+const timer=setInterval(()=>{if(document.hidden)last=Date.now();else if(Date.now()-last>30000)label.textContent='啟動逾時，請重新載入。'},1000)
+try{
+ const {dotnet}=await import('./_framework/dotnet.js')
+ const runtime=await dotnet.withResourceLoader((type,name,url,hash)=>{
+  if(!name.endsWith('.wasm'))return
+  return fetch(url,{integrity:hash}).then(r=>{
+   if(!r.ok)throw Error(name)
+   return new Response(r.body.pipeThrough(new TransformStream({transform(chunk,ctrl){
+    bytes+=chunk.length;last=Date.now();bar.value=bytes/ 3899830;label.textContent='下載引擎　'+(bytes/1e6).toFixed(2)+' MB';ctrl.enqueue(chunk)
+   }})),{headers:{'Content-Type':'application/wasm'}})
+  })
+ }).create()
+ const {Preview}=await runtime.getAssemblyExports('Preview')
+ await import('./club.js')
+ window.mountLane(Preview.Call)
+ document.querySelector('main').remove()
+}catch(e){console.error(e);label.textContent='啟動失敗，請重試或改用 Chrome／Safari。';bar.hidden=true}
+finally{clearInterval(timer)}
+</script></html>
