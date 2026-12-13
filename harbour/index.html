@@ -4,18 +4,22 @@
 <main><b>DARTS　/　ASCENSION</b><p id="msg">準備海港鏢會…</p><progress></progress><p><a href="">重新載入</a>　<a href="../3d.html">返回 3D 2.0</a></p></main>
 <script type="module">
 const label=document.querySelector('#msg'),bar=document.querySelector('progress')
-let last=Date.now(),bytes=0
+let last=Date.now(),bytes=0,failed=false
+function failedDownload(name){
+ failed=true;clearInterval(timer);bar.hidden=true
+ label.textContent='啟動失敗，未能下載 '+name+'。請重新載入。'
+}
 const timer=setInterval(()=>{if(document.hidden)last=Date.now();else if(Date.now()-last>30000)label.textContent='啟動逾時，請重新載入。'},1000)
 try{
  const {dotnet}=await import('./_framework/dotnet.js')
  const runtime=await dotnet.withResourceLoader((type,name,url,hash)=>{
   if(!name.endsWith('.wasm'))return
   return fetch(url,{integrity:hash}).then(r=>{
-   if(!r.ok)throw Error(name)
+   if(!r.ok){failedDownload(name);throw Error(name)}
    return new Response(r.body.pipeThrough(new TransformStream({transform(chunk,ctrl){
-    bytes+=chunk.length;last=Date.now();bar.value=bytes/ 3899830;label.textContent='下載引擎　'+(bytes/1e6).toFixed(2)+' MB';ctrl.enqueue(chunk)
+    if(failed){ctrl.enqueue(chunk);return} bytes+=chunk.length;last=Date.now();bar.value=bytes/ 3899830;label.textContent='下載引擎　'+(bytes/1e6).toFixed(2)+' MB';ctrl.enqueue(chunk)
    }})),{headers:{'Content-Type':'application/wasm'}})
-  })
+  }).catch(e=>{failedDownload(name);throw e})
  }).create()
  const {Preview}=await runtime.getAssemblyExports('Preview')
  await import('./club.js')
