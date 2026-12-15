@@ -1,5 +1,5 @@
 {
-  "current": "1.4.0",
+  "current": "1.5.0",
   "versions": {
     "1.4.0": {
       "folder": "unity-control",
@@ -12,6 +12,19 @@
         "unity-control/Build/Web.wasm.unityweb": "7230a6573273208b6edbb64d5094158ea17af076c9be4314a252d2064b2e858d",
         "unity-control/index.html": "93b648140fc636966f4e855d9340a467628037c9e149a045d20a12fd686d3938",
         "unity-control/season.js": "0b6e1d1deac88bdbe18bf14325becee4d857f9840783edac845d7c39bd114688"
+      }
+    },
+    "1.5.0": {
+      "folder": "unity-finish",
+      "source": "Finish15.zip",
+      "sha256": {
+        "Finish15.zip": "8e214bf1091b524b67a4c123dadb053510bc34f1d18acc6bc393c663ab0f0302",
+        "unity-finish/Build/Web.data.unityweb": "8abacfd56c5e59bdb2fc7cfa0e90e304e88a6b39da4706a545e63cca72f4de30",
+        "unity-finish/Build/Web.framework.js.unityweb": "d45ea6c01e8806e19ceeb530bd2a237f71d470d9b66332e7800626afa5336c37",
+        "unity-finish/Build/Web.loader.js": "7e87e1ce133da31f3b1531b09a7a09b3e5076bf0761c0a30d227dcc421215f1b",
+        "unity-finish/Build/Web.wasm.unityweb": "7fbc18d3390cc275478c05b48330a5db5028da597965926e86bd046e88385e9e",
+        "unity-finish/index.html": "703ac67f76e6b377c70fe81e9689233507de5ea07ea5c686f0278a400b659ffe",
+        "unity-finish/season.js": "6984e8a68e0c6dc493d7e2bd520ec3f197a676c1d63b9993a9e17bdea32fd308"
       }
     }
   }

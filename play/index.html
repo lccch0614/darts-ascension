@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d141b">
-  <link rel="icon" href="data:,"><title>Darts Ascension | Perfect Control</title>
+  <link rel="icon" href="data:,"><title>Darts Ascension | The Finish</title>
   <style>
     html,body { height:100%; margin:0; background:#0d141b; color:#eef2ef; font:16px system-ui,sans-serif; }
     main { height:100%; display:grid; place-items:center; }
@@ -44,7 +44,7 @@
     const recovery = document.getElementById('recovery');
     const retry = document.getElementById('retry');
     const controller = new AbortController();
-    const assetVersion = '1.4.0';
+    const assetVersion = '1.5.0';
     const assets = [
       ['dataUrl', "Web.data.unityweb", 'application/octet-stream'],
       ['frameworkUrl', "Web.framework.js.unityweb", 'application/javascript'],
@@ -61,7 +61,7 @@
     });
 
     function buildUrl(filename) {
-      return '../unity-control/Build/' + filename + '?v=' + assetVersion;
+      return '../unity-finish/Build/' + filename + '?v=' + assetVersion;
     }
 
     function fail(message, error) {
@@ -101,36 +101,63 @@
       });
     }
 
+    const hashes = { "Web.data.unityweb":"8abacfd56c5e59bdb2fc7cfa0e90e304e88a6b39da4706a545e63cca72f4de30","Web.framework.js.unityweb":"d45ea6c01e8806e19ceeb530bd2a237f71d470d9b66332e7800626afa5336c37","Web.wasm.unityweb":"7fbc18d3390cc275478c05b48330a5db5028da597965926e86bd046e88385e9e" };
     async function downloadAsset(filename, type, index) {
-      const url = buildUrl(filename);
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok || !response.body) throw new Error(filename + ' HTTP ' + response.status);
-      payload[index].total = Number(response.headers.get('Content-Length')) || 0;
-      const measured = response.body.pipeThrough(new TransformStream({
-        transform(chunk, stream) {
-          lastActivity = Date.now();
-          payload[index].loaded += chunk.byteLength;
-          const loaded = payload.reduce((total, item) => total + item.loaded, 0);
-          const total = payload.reduce((sum, item) => sum + item.total, 0);
-          progress.value = total && payload.every(item => item.total > 0) ? Math.min(.89, .89 * loaded / total) : 0;
-          status.textContent = '下載遊戲檔案 · 已載入 ' + (loaded / 1000000).toFixed(1) + ' MB';
-          stream.enqueue(chunk);
+      const url=buildUrl(filename), hash=hashes[filename];
+      let cache, id;
+      if(hash && window.crypto?.subtle && window.caches){
+        try{
+          cache=await caches.open('darts-verified-1');
+          id=new URL('asset-'+hash,location.origin+'/').href;
+        }catch{}
+      }
+      for(let attempt=0;attempt<3;attempt++){
+        let cached=false;
+        try{
+          let response;
+          if(cache && !attempt){
+            try{ response=await cache.match(id);cached=!!response }catch{}
+          }
+          response??=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'default'});
+          if(!response.ok||!response.body)throw Error(filename+' HTTP '+response.status);
+          const item=payload[index];item.total=Number(response.headers.get('Content-Length'))||0;item.loaded=0;
+          const measured=response.body.pipeThrough(new TransformStream({
+            transform(chunk,stream){
+              lastActivity=Date.now();item.loaded+=chunk.byteLength;
+              const loaded=payload.reduce((n,v)=>n+v.loaded,0),total=payload.reduce((n,v)=>n+v.total,0);
+              if(total&&payload.every(v=>v.total))progress.value=Math.min(.89,.89*loaded/total);
+              status.textContent=(cached?'讀取本機檔案':'載入遊戲')+' · '+(loaded/1e6).toFixed(1)+' MB';
+              stream.enqueue(chunk);
+            }
+          }));
+          const raw=await new Response(measured).arrayBuffer();
+          const compressed=new Uint8Array(raw)[0]===31&&new Uint8Array(raw)[1]===139;
+          const decoded=!compressed&&/gzip/i.test(response.headers.get('Content-Encoding')||'');
+          if(hash&&crypto.subtle&&!decoded){
+            const digest=await crypto.subtle.digest('SHA-256',raw);
+            if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!==hash)throw Error('checksum '+filename);
+          }
+          const input=new Response(raw).body;
+          const bytes=compressed?input.pipeThrough(new DecompressionStream('gzip')):input;
+          const blob=await new Response(bytes,{headers:{'Content-Type':type}}).blob();
+          if(cache&&!cached&&!decoded){
+            try{await cache.put(id,new Response(raw,{headers:{'Content-Length':String(raw.byteLength)}}))}catch{}
+          }
+          const objectUrl=URL.createObjectURL(blob);objectUrls.push(objectUrl);return objectUrl;
+        }catch(err){
+          if(cached)try{await cache.delete(id)}catch{}
+          if(attempt===2||controller.signal.aborted)throw err;
+          status.textContent='重試 '+filename+' · '+(attempt+1)+'/2';
+          await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
         }
-      }));
-      const contentEncoding = response.headers.get('Content-Encoding') || '';
-      const bytes = /\bgzip\b/i.test(contentEncoding) || !filename.endsWith('.unityweb')
-        ? measured : measured.pipeThrough(new DecompressionStream('gzip'));
-      const blob = await new Response(bytes, { headers: { 'Content-Type': type } }).blob();
-      const objectUrl = URL.createObjectURL(blob);
-      objectUrls.push(objectUrl);
-      return objectUrl;
+      }
     }
 
     async function start() {
       const config = {
-        streamingAssetsUrl: '../unity-control/StreamingAssets',
+        streamingAssetsUrl: '../unity-finish/StreamingAssets',
         companyName: 'Darts Ascension',
-        productName: 'Perfect Control',
+        productName: 'The Finish',
         productVersion: assetVersion,
         devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
         cacheControl: () => 'no-store',
@@ -168,7 +195,7 @@
           if(window.dartsReply===null)throw Error('Unity command failed');
           return window.dartsReply;
         };
-        await loadScript('../unity-control/season.js?v='+assetVersion);
+        await loadScript('../unity-finish/season.js?v='+assetVersion);
         window.rotateGear = angle => window.lane('spin,'+angle);
         // Preserve the first existing profile seen before this release starts.
         try {
