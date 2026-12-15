@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d141b">
-  <link rel="icon" href="data:,"><title>Darts Ascension | Under Pressure</title>
+  <link rel="icon" href="data:,"><title>Darts Ascension | World Tour</title>
   <style>
     html,body { height:100%; margin:0; background:#0d141b; color:#eef2ef; font:16px system-ui,sans-serif; }
     main { height:100%; display:grid; place-items:center; }
@@ -44,7 +44,7 @@
     const recovery = document.getElementById('recovery');
     const retry = document.getElementById('retry');
     const controller = new AbortController();
-    const assetVersion = '1.6.0';
+    const assetVersion = '1.7.2';
     const assets = [
       ['dataUrl', "Web.data.unityweb", 'application/octet-stream'],
       ['frameworkUrl', "Web.framework.js.unityweb", 'application/javascript'],
@@ -61,7 +61,7 @@
     });
 
     function buildUrl(filename) {
-      return '../unity-pressure/Build/' + filename + '?v=' + assetVersion;
+      return '../unity-world/Build/' + filename + '?v=' + assetVersion;
     }
 
     function fail(message, error) {
@@ -101,7 +101,7 @@
       });
     }
 
-    const hashes = { "Web.data.unityweb":"6fe5542b1ee12a58e79d1e9d4e7850c67335c2acd851de79f10dfe14314f63dc","Web.framework.js.unityweb":"d15cfda63645fa36e0ab38acd5481363039813004d3edd5e8f6cc3852ba018ca","Web.wasm.unityweb":"291d97448937dafbc49ce3928d707e0ca5dc408c607006cb84045a6c25c234e9" };
+    const hashes = { "Web.data.unityweb":"8b7830d4501c72b7cd133652f5fc8dfe8bceea273136c206ec56080b54c439fe","Web.framework.js.unityweb":"964fb2fa8a0221517c32226166d983e5bb96aa24cffd1475b7d18544a410bc76","Web.wasm.unityweb":"80d90101da0bdb0ebe6e525a699e87a3b9c6c53ef08b69265d7bebc25cd9adee" };
     async function downloadAsset(filename, type, index) {
       const url=buildUrl(filename), hash=hashes[filename];
       let cache, id;
@@ -155,9 +155,9 @@
 
     async function start() {
       const config = {
-        streamingAssetsUrl: '../unity-pressure/StreamingAssets',
+        streamingAssetsUrl: '../unity-world/StreamingAssets',
         companyName: 'Darts Ascension',
-        productName: 'Under Pressure',
+        productName: 'World Tour',
         productVersion: assetVersion,
         devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
         cacheControl: () => 'no-store',
@@ -195,13 +195,13 @@
           if(window.dartsReply===null)throw Error('Unity command failed');
           return window.dartsReply;
         };
-        await loadScript('../unity-pressure/season.js?v='+assetVersion);
+        await loadScript('../unity-world/season.js?v='+assetVersion);
         window.rotateGear = angle => window.lane('spin,'+angle);
         // Preserve the first existing profile seen before this release starts.
         try {
           const backup = 'ascension-backup-' + assetVersion;
           if (localStorage.getItem(backup) === null) {
-            for (const key of ['ascension-finish-15','ascension-control-14','ascension-legend-13','ascension-harbour-1']) {
+            for (const key of ['ascension-pressure-16','ascension-finish-15','ascension-control-14','ascension-legend-13','ascension-harbour-1']) {
               const prior = localStorage.getItem(key);
               if (prior && JSON.parse(prior)?.harbour === 1) {
                 localStorage.setItem(backup, prior);
