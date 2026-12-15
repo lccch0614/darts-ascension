@@ -1,0 +1,18 @@
+{
+  "current": "1.4.0",
+  "versions": {
+    "1.4.0": {
+      "folder": "unity-control",
+      "source": "Control14.zip",
+      "sha256": {
+        "Control14.zip": "79ca564c89cc6f0a063a4ae337876ccbf517fd48886c5a2b2daf5cd3a8e0db2a",
+        "unity-control/Build/Web.data.unityweb": "c6e948fa8ddb6791d3ab8ceccb8b27d5f82bed2fa3835e752cd3d6940571b12b",
+        "unity-control/Build/Web.framework.js.unityweb": "bfee11efbfeefe9b3639f255555e5666881a2cb7ecfbdbc13bba4912852ad3d1",
+        "unity-control/Build/Web.loader.js": "5ae796df84acb99d96bf5584a39055f453d94c6ebdbbe70b1f404b9cb8527329",
+        "unity-control/Build/Web.wasm.unityweb": "7230a6573273208b6edbb64d5094158ea17af076c9be4314a252d2064b2e858d",
+        "unity-control/index.html": "93b648140fc636966f4e855d9340a467628037c9e149a045d20a12fd686d3938",
+        "unity-control/season.js": "0b6e1d1deac88bdbe18bf14325becee4d857f9840783edac845d7c39bd114688"
+      }
+    }
+  }
+}
