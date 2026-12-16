@@ -1,5 +1,5 @@
 {
-  "current": "1.7.2",
+  "current": "1.8.2",
   "versions": {
     "1.4.0": {
       "folder": "unity-control",
@@ -51,6 +51,19 @@
         "unity-world/Build/Web.wasm.unityweb": "80d90101da0bdb0ebe6e525a699e87a3b9c6c53ef08b69265d7bebc25cd9adee",
         "unity-world/index.html": "2db27a8845af1449f0934e48332be920eaad076a8440c6f2b84da17d80f3d06b",
         "unity-world/season.js": "eb4d31b2ab384515f5d7b22297a4dca8a8eeb7949e440167dce62198e6c8c7fc"
+      }
+    },
+    "1.8.2": {
+      "folder": "unity-glory",
+      "source": "Glory182.zip",
+      "sha256": {
+        "Glory182.zip": "0ef858dabb1949c40bbc36eb6c5682295cf5fc564f8bbf585189af80c180ed75",
+        "unity-glory/Build/Web.data.unityweb": "5e6bd2f9ce1adbb61c2ff1dbb6c7f41a94979cb826b634e49cbb420db2b9bad5",
+        "unity-glory/Build/Web.framework.js.unityweb": "b61dd90e95b78ad0e5520ec0b78cc7e34cec7a9680c5f1fab758fd202661660d",
+        "unity-glory/Build/Web.loader.js": "bdc92418799aa07be6aac589c0cab11d92890e046b5dae9bc51b56041c216077",
+        "unity-glory/Build/Web.wasm.unityweb": "63369574e401d603dc8a4719b583f0b53fac1f1d5f6639dad47ab7b4c6d67af3",
+        "unity-glory/index.html": "710ae8ca5c53b7fba82f4c3502e9eb42dd5bfc05e9afc295bf4676ae4816de46",
+        "unity-glory/season.js": "367e78147c4a47af1dd2eaa03bbe10955f1b03a1d2fac5125f79e293b947e8df"
       }
     }
   }

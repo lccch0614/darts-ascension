@@ -35,7 +35,7 @@ page=page.replace('window.enterClub();',"""// Preserve the first existing profil
         try {
           const backup = 'ascension-backup-' + assetVersion;
           if (localStorage.getItem(backup) === null) {
-            for (const key of ['ascension-pressure-16','ascension-finish-15','ascension-control-14','ascension-legend-13','ascension-harbour-1']) {
+            for (const key of ['ascension-world-172','ascension-pressure-16','ascension-finish-15','ascension-control-14','ascension-legend-13','ascension-harbour-1']) {
               const prior = localStorage.getItem(key);
               if (prior && JSON.parse(prior)?.harbour === 1) {
                 localStorage.setItem(backup, prior);
