@@ -15,7 +15,12 @@ for pattern in ('*.wasm*','*.data*','*.framework*','*.loader.js'):
 with zipfile.ZipFile(source) as z:
     assert z.testzip() is None
     assert z.read('Assets/WebGLTemplates/DartsPrototype/season.js')==(root/'season.js').read_bytes()
-assert b'ascension-control-14' in (root/'season.js').read_bytes()
+bundle=(root/'season.js').read_bytes()
+if version=='1.8.3':
+    assert b'ascension-stable-183' in bundle
+    assert re.search(rb'"glory-182","world-172","pressure-16","finish-15","control-14","legend-13","harbour-1"\]\.map\((\w+)=>"ascension-"\+\1\)',bundle)
+else:
+    assert b'ascension-control-14' in bundle
 out=Path('play')
 out.mkdir(exist_ok=True)
 manifest=out/'releases.json'
@@ -31,7 +36,7 @@ for token in ["'Build/'","'season.js?v='","'StreamingAssets'"]:
     page=page.replace(token,"'../"+folder+"/"+token[1:])
 # Keep the address and the retry button on /play/. Do not redirect the player.
 assert page.count('window.enterClub();')==1
-page=page.replace('window.enterClub();',"""// Preserve the first existing profile seen before this release starts.
+if version in ("1.4.0","1.5.0","1.6.0","1.7.2","1.8.2"):page=page.replace('window.enterClub();',"""// Preserve the first existing profile seen before this release starts.
         try {
           const backup = 'ascension-backup-' + assetVersion;
           if (localStorage.getItem(backup) === null) {
