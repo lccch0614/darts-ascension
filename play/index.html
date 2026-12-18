@@ -56,7 +56,7 @@
     const recovery = document.getElementById('recovery');
     const retry = document.getElementById('retry');
     const controller = new AbortController();
-    const assetVersion = '1.8.3';
+    const assetVersion = '1.9.0';
     const assets = [
       ['dataUrl', "Web.data.unityweb", 'application/octet-stream'],
       ['frameworkUrl', "Web.framework.js.unityweb", 'application/javascript'],
@@ -73,7 +73,7 @@
     });
 
     function buildUrl(filename) {
-      return '../unity-stable/Build/' + filename + '?v=' + assetVersion;
+      return '../unity-focus/Build/' + filename + '?v=' + assetVersion;
     }
 
     let stage='CHECK';
@@ -121,7 +121,7 @@
       });
     }
 
-    const hashes = { "Web.data.unityweb":"352a47a13db03859c08f5faae5e5e8d0ec2bf91ed56681c7a54748705a1f2a6a","Web.framework.js.unityweb":"b61dd90e95b78ad0e5520ec0b78cc7e34cec7a9680c5f1fab758fd202661660d","Web.wasm.unityweb":"63369574e401d603dc8a4719b583f0b53fac1f1d5f6639dad47ab7b4c6d67af3" };
+    const hashes = { "Web.data.unityweb":"fc97f3508f14a436d78fe2ef51c805131b96cec9444a67c29ed02039ff5478a8","Web.framework.js.unityweb":"cd8b3d636d8b15350884fccbb2b4875c21184bfdbd4d2e23881d48fdf4ffa6d6","Web.wasm.unityweb":"81dddf9c5ae31853dcef5cb5f23b4a3bb981be159ef4ba03e9f41f2cfecfb8a9" };
     async function downloadAsset(filename, type, index) {
       const url=buildUrl(filename), hash=hashes[filename];
       let cache, id;
@@ -180,7 +180,7 @@
 
     async function start() {
       const config = {
-        streamingAssetsUrl: '../unity-stable/StreamingAssets',
+        streamingAssetsUrl: '../unity-focus/StreamingAssets',
         companyName: 'Darts Ascension',
         productName: 'Road to Glory',
         productVersion: assetVersion,
@@ -230,7 +230,7 @@
           return window.dartsReply;
         };
         stage='CLUB';
-        await loadScript('../unity-stable/season.js?v='+assetVersion);
+        await loadScript('../unity-focus/season.js?v='+assetVersion);
         if(state!=='loading'){await instance.Quit();return}
         window.rotateGear = angle => window.lane('spin,'+angle);
         window.enterClub();

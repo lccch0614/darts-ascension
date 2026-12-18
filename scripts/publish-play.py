@@ -16,7 +16,9 @@ with zipfile.ZipFile(source) as z:
     assert z.testzip() is None
     assert z.read('Assets/WebGLTemplates/DartsPrototype/season.js')==(root/'season.js').read_bytes()
 bundle=(root/'season.js').read_bytes()
-if version=='1.8.3':
+if version=='1.9.0':
+    assert all(k in bundle for k in (b'ascension-focus-190',b'stable-183',b'glory-182',b'control-14'))
+elif version=='1.8.3':
     assert b'ascension-stable-183' in bundle
     assert re.search(rb'"glory-182","world-172","pressure-16","finish-15","control-14","legend-13","harbour-1"\]\.map\((\w+)=>"ascension-"\+\1\)',bundle)
 else:

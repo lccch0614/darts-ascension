@@ -1,5 +1,5 @@
 {
-  "current": "1.8.3",
+  "current": "1.9.0",
   "versions": {
     "1.4.0": {
       "folder": "unity-control",
@@ -77,6 +77,19 @@
         "unity-stable/Build/Web.wasm.unityweb": "63369574e401d603dc8a4719b583f0b53fac1f1d5f6639dad47ab7b4c6d67af3",
         "unity-stable/index.html": "8f1f2e3d46862711bd0819b15029f1efe9b502a9b3a0029bac3aaffe2bb49efb",
         "unity-stable/season.js": "878901d8e1437513f448a4e089b8c8b3a4593c9d0d924d698ac3504093d4032c"
+      }
+    },
+    "1.9.0": {
+      "folder": "unity-focus",
+      "source": "Focus190.zip",
+      "sha256": {
+        "Focus190.zip": "20b666f5c5ffc2834535d5dae4b8022290e94b9c0c3eba2fd888d72ef9086a24",
+        "unity-focus/Build/Web.data.unityweb": "fc97f3508f14a436d78fe2ef51c805131b96cec9444a67c29ed02039ff5478a8",
+        "unity-focus/Build/Web.framework.js.unityweb": "cd8b3d636d8b15350884fccbb2b4875c21184bfdbd4d2e23881d48fdf4ffa6d6",
+        "unity-focus/Build/Web.loader.js": "5dc4735744bdb977f4ff4af6c8dff812837599f1c436024397286bf573217790",
+        "unity-focus/Build/Web.wasm.unityweb": "81dddf9c5ae31853dcef5cb5f23b4a3bb981be159ef4ba03e9f41f2cfecfb8a9",
+        "unity-focus/index.html": "a7376ac7ea4ea1d5deb53f49a8d4817dabb836e2d5a3ded51042a103b773525b",
+        "unity-focus/season.js": "7d22a9be30acaea77929f6e198434af3410ce24f2277687ac0f25919fa1e7ffc"
       }
     }
   }
